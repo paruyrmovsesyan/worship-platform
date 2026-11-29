@@ -2900,3 +2900,11 @@ body.is-app .song-view-page .wp-glisse-segmented-3.lg-segmented :is(.lg-tab, .lg
 body.is-app.light-mode .song-view-page .wp-glisse-segmented-3.lg-segmented .lg-segmented-thumb {
   background: #ffffff !important;
 }
+
+/* Keep whole words intact when wrapping lyrics in app mode */
+body.is-app .song-view-page .lyrics-block,
+body.is-app .song-view-page .lyrics-mode .lyrics-block {
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+  hyphens: none !important;
+}
