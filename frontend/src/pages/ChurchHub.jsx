@@ -8,6 +8,7 @@ import { nativeShare, triggerHaptic } from '../utils/nativeFeatures';
 import { SegmentedControl } from 'glisse';
 import { useIsAppMode } from '../hooks/useIsPWA';
 import { ChurchFeedSkeleton } from '../components/NativeSkeletons';
+import ChurchHubApp from '../components/ChurchHubApp';
 import './ChurchHub.css';
 
 function toIsoDate(d) {
@@ -25,6 +26,14 @@ function getInitials(name) {
 }
 
 export default function ChurchHub() {
+  const isAppMode = useIsAppMode();
+  if (isAppMode) {
+    return <ChurchHubApp />;
+  }
+  return <ChurchHubWeb />;
+}
+
+function ChurchHubWeb() {
   const { user } = useAuth();
   const { language } = useLanguage();
   const navigate = useNavigate();
