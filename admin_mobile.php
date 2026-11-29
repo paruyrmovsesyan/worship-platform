@@ -1301,42 +1301,111 @@ if (!in_array($activeTab, ['overview', 'ios', 'android', 'errors', 'announcement
 
     <!-- 6. MOBILE DEVICES TAB -->
     <?php if ($activeTab === 'devices'): ?>
+      <?php
+        $devTotal = count($registeredDevices);
+        $devOnline = 0;
+        $devIos = 0;
+        $devAndroid = 0;
+        $devNative = 0;
+        foreach ($registeredDevices as $dItem) {
+          if (!empty($dItem['is_active'])) $devOnline++;
+          $p = strtolower((string)($dItem['platform'] ?? ''));
+          if (str_contains($p, 'ios')) $devIos++;
+          elseif (str_contains($p, 'android')) $devAndroid++;
+          if (($dItem['source'] ?? '') === 'native') $devNative++;
+        }
+      ?>
+      <div class="m-stat-grid" style="margin-bottom:20px;">
+        <div class="m-stat-card">
+          <div class="m-stat-label"><span>📲 Ընդհանուր Սարքեր</span></div>
+          <div class="m-stat-value"><?= $devTotal ?></div>
+          <div class="m-stat-sub"><?= $devNative ?> Native App · <?= max(0, $devTotal - $devNative) ?> PWA/Session</div>
+        </div>
+        <div class="m-stat-card">
+          <div class="m-stat-label"><span>🟢 Online (10 րոպե)</span></div>
+          <div class="m-stat-value" style="color:var(--success);"><?= $devOnline ?></div>
+          <div class="m-stat-sub">Ակտիվ սարքեր հենց հիմա</div>
+        </div>
+        <div class="m-stat-card">
+          <div class="m-stat-label"><span>🍏 iOS Սարքեր</span></div>
+          <div class="m-stat-value"><?= $devIos ?></div>
+          <div class="m-stat-sub">iPhone & iPad</div>
+        </div>
+        <div class="m-stat-card">
+          <div class="m-stat-label"><span>🤖 Android Սարքեր</span></div>
+          <div class="m-stat-value"><?= $devAndroid ?></div>
+          <div class="m-stat-sub">Android հեռախոսներ և պլանշետներ</div>
+        </div>
+      </div>
+
       <div class="m-form-card">
         <div class="m-card-header">
-          <div class="m-card-title">📲 Գրանցված Բջջային Սարքեր (<?= count($registeredDevices) ?>)</div>
+          <div class="m-card-title">📲 Գրանցված Բջջային Սարքեր (<?= $devTotal ?>)</div>
           <a href="?tab=devices" class="m-btn m-btn--secondary" style="padding:6px 14px; font-size:0.82rem;">🔄 Թարմացնել</a>
         </div>
+
+        <?php if (!empty($registeredDevices)): ?>
+          <div class="admin-chip-bar" id="devicesFilterChips" style="margin-bottom:14px;">
+            <button type="button" class="admin-chip active" onclick="filterMobileDevices('all', this)">📲 Բոլորը (<?= $devTotal ?>)</button>
+            <button type="button" class="admin-chip" onclick="filterMobileDevices('online', this)">🟢 Online (<?= $devOnline ?>)</button>
+            <button type="button" class="admin-chip" onclick="filterMobileDevices('ios', this)">🍏 iOS (<?= $devIos ?>)</button>
+            <button type="button" class="admin-chip" onclick="filterMobileDevices('android', this)">🤖 Android (<?= $devAndroid ?>)</button>
+            <button type="button" class="admin-chip" onclick="filterMobileDevices('native', this)">📱 Native App (<?= $devNative ?>)</button>
+          </div>
+          <script>
+            function filterMobileDevices(mode, btn) {
+              document.querySelectorAll('#devicesFilterChips .admin-chip').forEach(function(b) { b.classList.remove('active'); });
+              if (btn) btn.classList.add('active');
+              document.querySelectorAll('#mobileDevicesTable tbody tr').forEach(function(tr) {
+                var show = true;
+                if (mode === 'online') show = tr.dataset.online === '1';
+                else if (mode === 'ios') show = tr.dataset.platform === 'ios';
+                else if (mode === 'android') show = tr.dataset.platform === 'android';
+                else if (mode === 'native') show = tr.dataset.source === 'native';
+                tr.style.display = show ? '' : 'none';
+              });
+            }
+          </script>
+        <?php endif; ?>
 
         <?php if (empty($registeredDevices)): ?>
           <div style="text-align:center; padding:48px 20px; color:#64748b;">
             <div style="font-size:2.8rem; margin-bottom:12px;">📱</div>
-            <div style="font-size:1.1rem; font-weight:700; color:#cbd5e1;"><?= htmlspecialchars($t['no_devices']) ?></div>
+            <div style="font-size:1.1rem; font-weight:700; color:var(--text);"><?= htmlspecialchars($t['no_devices']) ?></div>
             <div style="font-size:0.85rem; margin-top:6px;">Երբ օգտատերերը բացեն հավելվածը հեռախոսով, սարքերը կգրանցվեն այստեղ:</div>
           </div>
         <?php else: ?>
           <div style="overflow-x:auto;">
-            <table class="m-table">
+            <table class="m-table" id="mobileDevicesTable">
               <thead>
                 <tr>
                   <th>Սարք / Հարթակ</th>
+                  <th>Աղբյուր</th>
                   <th>Device ID</th>
-                  <th>Օգտատեր (User ID)</th>
-                  <th>Push Token</th>
+                  <th>Օգտատեր</th>
                   <th>Կարգավիճակ</th>
                   <th>Վերջին Ակտիվություն</th>
                 </tr>
               </thead>
               <tbody>
                 <?php foreach ($registeredDevices as $dev): ?>
-                  <tr>
+                  <?php
+                    $dPlat = str_contains(strtolower((string)$dev['platform']), 'ios') ? 'ios' : 'android';
+                    $dSrc = (string)($dev['source'] ?? 'native');
+                    $dSrcLabel = $dSrc === 'native' ? 'Native App' : ($dSrc === 'pwa' ? 'PWA' : 'Session');
+                  ?>
+                  <tr data-platform="<?= $dPlat ?>" data-source="<?= htmlspecialchars($dSrc) ?>" data-online="<?= !empty($dev['is_active']) ? '1' : '0' ?>">
                     <td>
                       <div style="font-weight:700; color:var(--text);">
-                        <?= str_contains(strtolower((string)$dev['platform']), 'ios') ? '🍏 iOS' : (str_contains(strtolower((string)$dev['platform']), 'android') ? '🤖 Android' : '📱 ' . htmlspecialchars((string)$dev['platform'])) ?>
+                        <?= $dPlat === 'ios' ? '🍏 iOS' : '🤖 Android' ?>
                         <?php if (!empty($dev['app_version'])): ?>
-                          <span style="font-size:0.75rem; font-weight:600; color:var(--primary); margin-left:6px;">v<?= htmlspecialchars((string)$dev['app_version']) ?><?= !empty($dev['app_build']) ? ' (' . htmlspecialchars((string)$dev['app_build']) . ')' : '' ?></span>
+                          <span style="font-size:0.75rem; font-weight:600; color:var(--primary); margin-left:6px;"><?= $dev['app_version'] === 'PWA' ? 'PWA' : 'v' . htmlspecialchars((string)$dev['app_version']) ?><?= !empty($dev['app_build']) ? ' (' . htmlspecialchars((string)$dev['app_build']) . ')' : '' ?></span>
                         <?php endif; ?>
                       </div>
                       <div style="font-size:0.75rem; color:var(--muted);"><?= htmlspecialchars(substr((string)($dev['user_agent'] ?? ''), 0, 56)) ?></div>
+                    </td>
+                    <td>
+                      <span class="badge badge--<?= $dSrc === 'native' ? 'live' : 'review' ?>"><?= $dSrcLabel ?></span>
                     </td>
                     <td><code style="font-size:0.78rem; color:var(--primary);"><?= htmlspecialchars(substr((string)$dev['device_id'], 0, 18)) ?></code></td>
                     <td>
@@ -1348,9 +1417,6 @@ if (!in_array($activeTab, ['overview', 'ios', 'android', 'errors', 'announcement
                       <?php else: ?>
                         <span style="color:var(--muted);">Հյուր (Guest)</span>
                       <?php endif; ?>
-                    </td>
-                    <td>
-                      <?= !empty($dev['has_token']) ? '<span class="badge badge--live">ԱԿՏԻՎ TOKEN</span>' : '<span style="color:var(--muted); font-size:0.78rem;">Չկա</span>' ?>
                     </td>
                     <td>
                       <?= !empty($dev['is_active']) ? '<span style="color:var(--success); font-weight:700;">● Online</span>' : '<span style="color:var(--muted);">Offline</span>' ?>

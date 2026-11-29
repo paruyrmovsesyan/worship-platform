@@ -503,26 +503,29 @@ function wp_mobile_record_device(array $info): void {
 }
 
 /**
- * Retrieves registered native devices from mobile_devices, JSON fallback, user_sessions, and install_service.
+ * Retrieves registered mobile devices cleanly deduplicated across mobile_devices (native),
+ * install_service (PWA installs with real user_agent/last_seen_at fields), and mobile user_sessions.
  */
 function wp_mobile_get_registered_devices(): array {
     $byKey = [];
+    $nativeUserPlatformSeen = [];
     $onlineThreshold = time() - 600; // active in last 10 minutes
 
     $addDevice = static function(array $dev) use (&$byKey, $onlineThreshold): void {
         $devId = trim((string)($dev['device_id'] ?? ''));
         if ($devId === '') return;
-        $lastSeen = (string)($dev['last_seen'] ?? '');
+        $lastSeen = trim((string)($dev['last_seen'] ?? ''));
         $lastTs = $lastSeen !== '' ? (@strtotime($lastSeen) ?: 0) : 0;
+        $dev['last_seen'] = $lastTs > 0 ? date('Y-m-d H:i:s', $lastTs) : $lastSeen;
         $dev['is_active'] = ($lastTs > 0 && $lastTs >= $onlineThreshold);
+        $dev['source'] = (string)($dev['source'] ?? 'native');
 
         if (!isset($byKey[$devId])) {
             $byKey[$devId] = $dev;
         } else {
-            // Keep fresher record & merge non-empty metadata
             $prevTs = @strtotime((string)($byKey[$devId]['last_seen'] ?? '')) ?: 0;
             if ($lastTs > $prevTs) {
-                $byKey[$devId]['last_seen'] = $lastSeen;
+                $byKey[$devId]['last_seen'] = $dev['last_seen'];
                 $byKey[$devId]['is_active'] = $dev['is_active'];
             }
             if (empty($byKey[$devId]['user_id']) && !empty($dev['user_id'])) $byKey[$devId]['user_id'] = $dev['user_id'];
@@ -538,12 +541,18 @@ function wp_mobile_get_registered_devices(): array {
         if (wp_mobile_ensure_devices_table($pdo)) {
             $stmt = $pdo->query("SELECT device_id, platform, app_version, app_build, user_id, user_email, user_agent, ip_address, has_token, first_seen, last_seen, hits FROM mobile_devices ORDER BY last_seen DESC LIMIT 200");
             while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
+                $plat = strtolower((string)($row['platform'] ?? 'android')) === 'ios' ? 'ios' : 'android';
+                $uid = !empty($row['user_id']) ? (int)$row['user_id'] : null;
+                if ($uid) {
+                    $nativeUserPlatformSeen[$uid . '|' . $plat] = true;
+                }
                 $addDevice([
                     'device_id' => (string)($row['device_id'] ?? ''),
-                    'platform' => (string)($row['platform'] ?? 'mobile'),
+                    'platform' => $plat,
+                    'source' => 'native',
                     'app_version' => (string)($row['app_version'] ?? ''),
                     'app_build' => (string)($row['app_build'] ?? ''),
-                    'user_id' => !empty($row['user_id']) ? (int)$row['user_id'] : null,
+                    'user_id' => $uid,
                     'user_email' => (string)($row['user_email'] ?? ''),
                     'user_agent' => (string)($row['user_agent'] ?? ''),
                     'ip_address' => (string)($row['ip_address'] ?? ''),
@@ -560,12 +569,56 @@ function wp_mobile_get_registered_devices(): array {
         $decoded = json_decode((string)@file_get_contents(WP_MOBILE_DEVICES_FILE), true);
         if (is_array($decoded)) {
             foreach ($decoded as $row) {
-                if (is_array($row)) $addDevice($row);
+                if (!is_array($row)) continue;
+                $row['source'] = 'native';
+                $plat = strtolower((string)($row['platform'] ?? 'android')) === 'ios' ? 'ios' : 'android';
+                if (!empty($row['user_id'])) {
+                    $nativeUserPlatformSeen[(int)$row['user_id'] . '|' . $plat] = true;
+                }
+                $addDevice($row);
             }
         }
     }
 
-    // 3. Mobile sessions from user_sessions (iOS / Android / iPhone / iPad)
+    // 3. Install service devices (PWA installs — correctly reading user_agent & last_seen_at!)
+    if (!function_exists('wp_install_list_devices') && is_file(__DIR__ . '/install_service.php')) {
+        @require_once __DIR__ . '/install_service.php';
+    }
+    if (function_exists('wp_install_list_devices')) {
+        try {
+            $installDevices = wp_install_list_devices('main', true, 150);
+            foreach ($installDevices as $dev) {
+                $ua = (string)($dev['user_agent'] ?? '');
+                $uaLower = strtolower($ua);
+                $isIos = str_contains($uaLower, 'iphone') || str_contains($uaLower, 'ipad') || str_contains($uaLower, 'ios');
+                $isAndroid = str_contains($uaLower, 'android');
+                if (!$isIos && !$isAndroid) {
+                    continue;
+                }
+                $plat = $isIos ? 'ios' : 'android';
+                $uid = !empty($dev['user_id']) ? (int)$dev['user_id'] : null;
+                if ($uid && isset($nativeUserPlatformSeen[$uid . '|' . $plat])) {
+                    continue; // Already tracked as native app for this user & platform
+                }
+                $addDevice([
+                    'device_id' => (string)($dev['device_id'] ?? ('pwa_' . substr(sha1($ua . '|' . (string)($dev['ip_address'] ?? '')), 0, 12))),
+                    'platform' => $plat,
+                    'source' => 'pwa',
+                    'app_version' => 'PWA',
+                    'app_build' => '',
+                    'user_id' => $uid,
+                    'user_email' => (string)($dev['user_email'] ?? $dev['user_name'] ?? ''),
+                    'user_agent' => $ua,
+                    'ip_address' => (string)($dev['ip_address'] ?? ''),
+                    'has_token' => false,
+                    'last_seen' => (string)($dev['last_seen_at'] ?? $dev['installed_at'] ?? ''),
+                    'hits' => 1,
+                ]);
+            }
+        } catch (Throwable $_) {}
+    }
+
+    // 4. Mobile sessions from user_sessions (deduplicated against native/PWA per user+platform)
     try {
         $pdo = wp_runtime_open_pdo();
         $tables = $pdo->query("SHOW TABLES LIKE 'user_sessions'")->fetchAll(PDO::FETCH_COLUMN);
@@ -582,12 +635,17 @@ function wp_mobile_get_registered_devices(): array {
             while ($row = $stmt->fetch(PDO::FETCH_ASSOC)) {
                 $platRaw = strtolower((string)($row['platform'] ?? '') . ' ' . (string)($row['device_name'] ?? ''));
                 $plat = (str_contains($platRaw, 'ios') || str_contains($platRaw, 'iphone') || str_contains($platRaw, 'ipad')) ? 'ios' : 'android';
+                $uid = !empty($row['user_id']) ? (int)$row['user_id'] : null;
+                if ($uid && isset($nativeUserPlatformSeen[$uid . '|' . $plat])) {
+                    continue;
+                }
                 $addDevice([
                     'device_id' => 'sess_' . (int)$row['user_id'] . '_' . substr(sha1((string)$row['device_name'] . '|' . (string)$row['platform']), 0, 10),
                     'platform' => $plat,
+                    'source' => 'session',
                     'app_version' => '',
                     'app_build' => '',
-                    'user_id' => !empty($row['user_id']) ? (int)$row['user_id'] : null,
+                    'user_id' => $uid,
                     'user_email' => (string)($row['user_email'] ?? ''),
                     'user_agent' => trim((string)($row['device_name'] ?? '') . ' ' . (string)($row['browser'] ?? '')),
                     'ip_address' => (string)($row['ip_address'] ?? ''),
@@ -598,34 +656,6 @@ function wp_mobile_get_registered_devices(): array {
             }
         }
     } catch (Throwable $_) {}
-
-    // 4. Install service devices if available
-    if (!function_exists('wp_install_list_devices') && is_file(__DIR__ . '/install_service.php')) {
-        @require_once __DIR__ . '/install_service.php';
-    }
-    if (function_exists('wp_install_list_devices')) {
-        try {
-            $installDevices = wp_install_list_devices('main', true, 100);
-            foreach ($installDevices as $dev) {
-                $platform = strtolower((string)($dev['platform'] ?? ''));
-                if (str_contains($platform, 'ios') || str_contains($platform, 'android') || str_contains($platform, 'mobile')) {
-                    $addDevice([
-                        'device_id' => (string)($dev['device_id'] ?? ('inst_' . ($dev['id'] ?? ''))),
-                        'platform' => str_contains($platform, 'ios') ? 'ios' : 'android',
-                        'app_version' => '',
-                        'app_build' => '',
-                        'user_id' => !empty($dev['user_id']) ? (int)$dev['user_id'] : null,
-                        'user_email' => '',
-                        'user_agent' => (string)($dev['browser'] ?? ''),
-                        'ip_address' => '',
-                        'has_token' => false,
-                        'last_seen' => (string)($dev['last_seen'] ?? ''),
-                        'hits' => 1,
-                    ]);
-                }
-            }
-        } catch (Throwable $_) {}
-    }
 
     $devices = array_values($byKey);
     usort($devices, static fn($a, $b) => strcmp((string)($b['last_seen'] ?? ''), (string)($a['last_seen'] ?? '')));

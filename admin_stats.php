@@ -130,16 +130,24 @@ try {
         $wherePrevCreated = "WHERE created_at >= DATE_SUB(NOW(), INTERVAL 2 YEAR) AND created_at < DATE_SUB(NOW(), INTERVAL 1 YEAR)";
     }
 
-    // 1. SONGS METRICS
-    $r = $conn->query("SELECT COUNT(*) FROM songs"); if($r){ $row=$r->fetch_row(); $totalSongs=(int)($row[0]??0); }
-    $r = $conn->query("SELECT COUNT(*) FROM songs WHERE lyrics IS NOT NULL AND TRIM(lyrics) != ''"); if($r){ $row=$r->fetch_row(); $lyricsCount=(int)($row[0]??0); }
+    // 1. SONGS METRICS (exclude unpublished drafts from public song stats)
+    $hasSongStatusCol = false;
+    $statusColRes = $conn->query("SHOW COLUMNS FROM songs LIKE 'status'");
+    if ($statusColRes && $statusColRes->num_rows > 0) {
+        $hasSongStatusCol = true;
+    }
+    $songPubWhere = $hasSongStatusCol ? "WHERE COALESCE(status, 'published') != 'draft'" : "";
+    $songPubAnd   = $hasSongStatusCol ? "AND COALESCE(status, 'published') != 'draft'" : "";
+
+    $r = $conn->query("SELECT COUNT(*) FROM songs $songPubWhere"); if($r){ $row=$r->fetch_row(); $totalSongs=(int)($row[0]??0); }
+    $r = $conn->query("SELECT COUNT(*) FROM songs WHERE lyrics IS NOT NULL AND TRIM(lyrics) != '' $songPubAnd"); if($r){ $row=$r->fetch_row(); $lyricsCount=(int)($row[0]??0); }
     
     // Safely check if chords column exists
     $hasChordsCol = false;
     $colRes = $conn->query("SHOW COLUMNS FROM songs LIKE 'chords'");
     if ($colRes && $colRes->num_rows > 0) {
         $hasChordsCol = true;
-        $r = $conn->query("SELECT COUNT(*) FROM songs WHERE chords IS NOT NULL AND TRIM(chords) != ''");
+        $r = $conn->query("SELECT COUNT(*) FROM songs WHERE chords IS NOT NULL AND TRIM(chords) != '' $songPubAnd");
         if ($r) { $row=$r->fetch_row(); $chordsCount=(int)($row[0]??0); }
     }
     
@@ -149,43 +157,66 @@ try {
     // 2. USERS METRICS
     $r = $conn->query("SELECT COUNT(*) FROM users"); if($r){ $row=$r->fetch_row(); $totalUsers=(int)($row[0]??0); }
 
-    // 3. AUDIENCE & ONLINE (Heartbeat synced with server load page)
+    // 3. AUDIENCE & ONLINE (Dynamic UNION across existing user_sessions, web_activity & mobile_devices)
     $rSess = $conn->query("SHOW TABLES LIKE 'user_sessions'");
     $rWeb  = $conn->query("SHOW TABLES LIKE 'web_activity'");
-    if (($rSess && $rSess->num_rows > 0) || ($rWeb && $rWeb->num_rows > 0)) {
+    $rMobDev = $conn->query("SHOW TABLES LIKE 'mobile_devices'");
+    $hasSessTbl = ($rSess && $rSess->num_rows > 0);
+    $hasWebTbl  = ($rWeb && $rWeb->num_rows > 0);
+    $hasMobDevTbl = ($rMobDev && $rMobDev->num_rows > 0);
+
+    $audienceUnions = [];
+    if ($hasSessTbl) {
+        $audienceUnions[] = "
+            SELECT
+                CONCAT('user:', s.user_id) AS identity_key,
+                s.last_used_at AS last_seen,
+                CASE WHEN s.last_used_at >= DATE_SUB(NOW(), INTERVAL 2 MINUTE) THEN 1 ELSE 0 END AS is_current
+            FROM user_sessions s
+            WHERE s.last_used_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+        ";
+    }
+    if ($hasWebTbl) {
+        $audienceUnions[] = "
+            SELECT
+                CASE
+                    WHEN user_id IS NOT NULL AND user_id > 0 THEN CONCAT('user:', user_id)
+                    ELSE CONCAT('device:', COALESCE(NULLIF(device_key, ''), visitor_key))
+                END AS identity_key,
+                last_seen,
+                CASE WHEN last_seen >= DATE_SUB(NOW(), INTERVAL 2 MINUTE) AND is_active = 1 THEN 1 ELSE 0 END AS is_current
+            FROM web_activity
+            WHERE last_seen >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+        ";
+    }
+    if ($hasMobDevTbl) {
+        $audienceUnions[] = "
+            SELECT
+                CASE
+                    WHEN user_id IS NOT NULL AND user_id > 0 THEN CONCAT('user:', user_id)
+                    ELSE CONCAT('mob:', device_id)
+                END AS identity_key,
+                last_seen,
+                CASE WHEN last_seen >= DATE_SUB(NOW(), INTERVAL 2 MINUTE) THEN 1 ELSE 0 END AS is_current
+            FROM mobile_devices
+            WHERE last_seen >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+        ";
+    }
+
+    if (!empty($audienceUnions)) {
         $sqlAudience = "
             SELECT
-                SUM(currently_active = 1) AS online_now,
-                SUM(last_seen >= DATE_SUB(NOW(), INTERVAL 24 HOUR)) AS active_24h,
-                SUM(last_seen >= DATE_SUB(NOW(), INTERVAL 7 DAY)) AS active_7d,
-                SUM(last_seen >= DATE_SUB(NOW(), INTERVAL 30 DAY)) AS active_30d
+                COALESCE(SUM(currently_active = 1), 0) AS online_now,
+                COALESCE(SUM(last_seen >= DATE_SUB(NOW(), INTERVAL 24 HOUR)), 0) AS active_24h,
+                COALESCE(SUM(last_seen >= DATE_SUB(NOW(), INTERVAL 7 DAY)), 0) AS active_7d,
+                COALESCE(SUM(last_seen >= DATE_SUB(NOW(), INTERVAL 30 DAY)), 0) AS active_30d
             FROM (
                 SELECT
                     identity_key,
                     MAX(last_seen) AS last_seen,
-                    MAX(last_seen >= DATE_SUB(NOW(), INTERVAL 15 SECOND) AND is_current = 1) AS currently_active
-                FROM (
-                    SELECT
-                        CONCAT('user:', s.user_id) AS identity_key,
-                        s.last_used_at AS last_seen,
-                        CASE
-                            WHEN s.last_used_at < DATE_SUB(NOW(), INTERVAL 15 SECOND) THEN 0
-                            WHEN s.device_name LIKE '%origin:admin-app%' THEN 1
-                            ELSE 0
-                        END AS is_current
-                    FROM user_sessions s
-                    WHERE s.last_used_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
-                    UNION ALL
-                    SELECT
-                        CASE
-                            WHEN user_id IS NOT NULL AND user_id > 0 THEN CONCAT('user:', user_id)
-                            ELSE CONCAT('device:', COALESCE(device_key, visitor_key))
-                        END AS identity_key,
-                        last_seen,
-                        (is_active = 1 AND presence_version = 4) AS is_current
-                    FROM web_activity
-                    WHERE last_seen >= DATE_SUB(NOW(), INTERVAL 30 DAY)
-                ) activity_rows
+                    MAX(is_current) AS currently_active
+                FROM (" . implode(" UNION ALL ", $audienceUnions) . ") activity_rows
+                WHERE identity_key IS NOT NULL AND identity_key <> ''
                 GROUP BY identity_key
             ) unique_activity
         ";
@@ -196,34 +227,44 @@ try {
             $activeUsers7d     = (int)($rowAud['active_7d'] ?? 0);
             $activeUsers30d    = (int)($rowAud['active_30d'] ?? 0);
         }
+    }
 
-        $rTracked = $conn->query("SELECT COUNT(DISTINCT COALESCE(NULLIF(user_id, 0), device_key, visitor_key)) FROM web_activity");
+    if ($hasWebTbl) {
+        $rTracked = $conn->query("SELECT COUNT(DISTINCT COALESCE(NULLIF(user_id, 0), NULLIF(device_key, ''), visitor_key)) FROM web_activity");
         if ($rTracked) { $uniqueTrackedVisitors = (int)($rTracked->fetch_row()[0] ?? 0); }
     }
 
-    // 4. INSTALLS (from install_stats table or install_service)
-    $rInst = $conn->query("SHOW TABLES LIKE 'install_stats'");
-    if ($rInst && $rInst->num_rows > 0) {
-        $r2 = $conn->query("SELECT COUNT(*), SUM(IF(scope='main', 1, 0)), SUM(IF(scope='admin', 1, 0)) FROM install_stats");
-        if ($r2 && $row = $r2->fetch_row()) {
-            $totalInstalls = (int)($row[0] ?? 0);
-            $mainInstalls  = (int)($row[1] ?? 0);
-            $adminInstalls = (int)($row[2] ?? 0);
+    // 4. INSTALLS (Canonical deduplicated PWA installs + Native Mobile devices)
+    $nativeInstalls = 0;
+    try {
+        $installStatsObj = wp_install_stats();
+        $mainInstalls  = (int)($installStatsObj['main']['count'] ?? 0);
+        $adminInstalls = (int)($installStatsObj['admin']['count'] ?? 0);
+        $totalInstalls = (int)($installStatsObj['total'] ?? 0);
+    } catch (Throwable $e) {
+        $rInst = $conn->query("SHOW TABLES LIKE 'install_stats'");
+        if ($rInst && $rInst->num_rows > 0) {
+            $r2 = $conn->query("SELECT COUNT(DISTINCT COALESCE(NULLIF(device_signature, ''), device_id)), SUM(IF(scope='main', 1, 0)), SUM(IF(scope='admin', 1, 0)) FROM install_stats");
+            if ($r2 && $row = $r2->fetch_row()) {
+                $totalInstalls = (int)($row[0] ?? 0);
+                $mainInstalls  = (int)($row[1] ?? 0);
+                $adminInstalls = (int)($row[2] ?? 0);
+            }
         }
     }
-    if ($totalInstalls === 0) {
-        try {
-            $installStatsObj = wp_install_stats();
-            $mainInstalls  = (int)($installStatsObj['main']['count'] ?? 0);
-            $adminInstalls = (int)($installStatsObj['admin']['count'] ?? 0);
-            $totalInstalls = (int)($installStatsObj['total'] ?? 0);
-        } catch (Throwable $e) {}
+    if ($hasMobDevTbl) {
+        $rMobCnt = $conn->query("SELECT COUNT(*) FROM mobile_devices");
+        if ($rMobCnt && $mRow = $rMobCnt->fetch_row()) {
+            $nativeInstalls = (int)($mRow[0] ?? 0);
+            $totalInstalls += $nativeInstalls;
+        }
     }
 
     // 5. PUSH SUBSCRIPTIONS
     $pushFilter = "is_active = 1 AND permission_state = 'granted' AND TRIM(endpoint) <> ''";
     $rPush = $conn->query("SHOW TABLES LIKE 'push_subscriptions'");
-    if ($rPush && $rPush->num_rows > 0) {
+    $hasPushTbl = ($rPush && $rPush->num_rows > 0);
+    if ($hasPushTbl) {
         $r2 = $conn->query("SELECT COUNT(*), SUM(IF(device_scope='main', 1, 0)), SUM(IF(device_scope='admin', 1, 0)) FROM push_subscriptions WHERE $pushFilter");
         if ($r2 && $row = $r2->fetch_row()) {
             $totalPushSubs = (int)($row[0] ?? 0);
@@ -232,16 +273,32 @@ try {
         }
     }
 
-    // 6. FAVORITES
-    $rFav = $conn->query("SHOW TABLES LIKE 'favorites'");
-    if ($rFav && $rFav->num_rows > 0) {
-        $r2 = $conn->query("SELECT COUNT(*) FROM favorites");
+    // 6. FAVORITES (Support user_favorites, favorites, favoritesuser cleanly)
+    $favTable = '';
+    foreach (['user_favorites', 'favorites', 'favoritesuser'] as $candidateFavTbl) {
+        $chkFav = $conn->query("SHOW TABLES LIKE '{$candidateFavTbl}'");
+        if ($chkFav && $chkFav->num_rows > 0) {
+            $cntR = $conn->query("SELECT COUNT(*) FROM `{$candidateFavTbl}`");
+            $cntVal = $cntR ? (int)($cntR->fetch_row()[0] ?? 0) : 0;
+            if ($favTable === '' || $cntVal > 0) {
+                $favTable = $candidateFavTbl;
+                if ($cntVal > 0) break;
+            }
+        }
+    }
+    $hasFavCreatedAt = false;
+    if ($favTable !== '') {
+        $r2 = $conn->query("SELECT COUNT(*) FROM `{$favTable}`");
         if ($r2) { $totalFavorites = (int)($r2->fetch_row()[0] ?? 0); }
 
+        $chkFavCol = $conn->query("SHOW COLUMNS FROM `{$favTable}` LIKE 'created_at'");
+        $hasFavCreatedAt = ($chkFavCol && $chkFavCol->num_rows > 0);
+
         $r2 = $conn->query("
-            SELECT s.id, s.title, s.artist, COUNT(f.id) AS favs 
-            FROM favorites f 
+            SELECT s.id, s.title, s.artist, COUNT(DISTINCT f.user_id) AS favs 
+            FROM `{$favTable}` f 
             JOIN songs s ON f.song_id = s.id 
+            WHERE f.song_id > 0 $songPubAnd
             GROUP BY f.song_id 
             ORDER BY favs DESC, s.id DESC LIMIT 10
         ");
@@ -259,8 +316,9 @@ try {
     }
 
     // 8. FRIENDS & MODERATION
-    $r = $conn->query("SHOW TABLES LIKE 'friends'");
-    if ($r && $r->num_rows > 0) {
+    $rFriendsTbl = $conn->query("SHOW TABLES LIKE 'friends'");
+    $hasFriendsTbl = ($rFriendsTbl && $rFriendsTbl->num_rows > 0);
+    if ($hasFriendsTbl) {
         $r2 = $conn->query("SELECT COUNT(*), SUM(IF(status='pending', 1, 0)) FROM friends");
         if ($r2) { $row = $r2->fetch_row(); $totalFriends = (int)($row[0] ?? 0); $pendingFriends = (int)($row[1] ?? 0); }
     }
@@ -279,32 +337,47 @@ try {
     // 10. PERIOD-SPECIFIC COUNTS & BENCHMARKS
     if ($period !== 'all') {
         // Songs
-        $r = $conn->query("SELECT COUNT(*) FROM songs $whereCreated"); if($r){ $periodNewSongs=(int)($r->fetch_row()[0]??0); }
-        $r = $conn->query("SELECT COUNT(*) FROM songs $wherePrevCreated"); if($r){ $periodPrevSongs=(int)($r->fetch_row()[0]??0); }
+        $r = $conn->query("SELECT COUNT(*) FROM songs $whereCreated $songPubAnd"); if($r){ $periodNewSongs=(int)($r->fetch_row()[0]??0); }
+        $r = $conn->query("SELECT COUNT(*) FROM songs $wherePrevCreated $songPubAnd"); if($r){ $periodPrevSongs=(int)($r->fetch_row()[0]??0); }
 
         // Users
         $r = $conn->query("SELECT COUNT(*) FROM users $whereCreated"); if($r){ $periodNewUsers=(int)($r->fetch_row()[0]??0); }
         $r = $conn->query("SELECT COUNT(*) FROM users $wherePrevCreated"); if($r){ $periodPrevUsers=(int)($r->fetch_row()[0]??0); }
 
-        // Installs
-        $whereInst = str_replace('created_at', 'installed_at', $whereCreated);
-        $wherePrevInst = str_replace('created_at', 'installed_at', $wherePrevCreated);
-        $r = $conn->query("SELECT COUNT(*) FROM install_stats $whereInst"); if($r){ $periodNewInstalls=(int)($r->fetch_row()[0]??0); }
-        $r = $conn->query("SELECT COUNT(*) FROM install_stats $wherePrevInst"); if($r){ $periodPrevInstalls=(int)($r->fetch_row()[0]??0); }
+        // Installs (PWA + Native mobile_devices)
+        $rInstTbl = $conn->query("SHOW TABLES LIKE 'install_stats'");
+        if ($rInstTbl && $rInstTbl->num_rows > 0) {
+            $whereInst = str_replace('created_at', 'installed_at', $whereCreated);
+            $wherePrevInst = str_replace('created_at', 'installed_at', $wherePrevCreated);
+            $r = $conn->query("SELECT COUNT(DISTINCT COALESCE(NULLIF(device_signature, ''), device_id)) FROM install_stats $whereInst"); if($r){ $periodNewInstalls += (int)($r->fetch_row()[0]??0); }
+            $r = $conn->query("SELECT COUNT(DISTINCT COALESCE(NULLIF(device_signature, ''), device_id)) FROM install_stats $wherePrevInst"); if($r){ $periodPrevInstalls += (int)($r->fetch_row()[0]??0); }
+        }
+        if ($hasMobDevTbl) {
+            $whereMob = str_replace('created_at', 'first_seen', $whereCreated);
+            $wherePrevMob = str_replace('created_at', 'first_seen', $wherePrevCreated);
+            $r = $conn->query("SELECT COUNT(*) FROM mobile_devices $whereMob"); if($r){ $periodNewInstalls += (int)($r->fetch_row()[0]??0); }
+            $r = $conn->query("SELECT COUNT(*) FROM mobile_devices $wherePrevMob"); if($r){ $periodPrevInstalls += (int)($r->fetch_row()[0]??0); }
+        }
 
         // Push Subs
-        $wherePush = $whereCreated ? "$whereCreated AND $pushFilter" : "WHERE $pushFilter";
-        $wherePrevPush = $wherePrevCreated ? "$wherePrevCreated AND $pushFilter" : "WHERE $pushFilter";
-        $r = $conn->query("SELECT COUNT(*) FROM push_subscriptions $wherePush"); if($r){ $periodNewPushSubs=(int)($r->fetch_row()[0]??0); }
-        $r = $conn->query("SELECT COUNT(*) FROM push_subscriptions $wherePrevPush"); if($r){ $periodPrevPushSubs=(int)($r->fetch_row()[0]??0); }
+        if ($hasPushTbl) {
+            $wherePush = $whereCreated ? "$whereCreated AND $pushFilter" : "WHERE $pushFilter";
+            $wherePrevPush = $wherePrevCreated ? "$wherePrevCreated AND $pushFilter" : "WHERE $pushFilter";
+            $r = $conn->query("SELECT COUNT(*) FROM push_subscriptions $wherePush"); if($r){ $periodNewPushSubs=(int)($r->fetch_row()[0]??0); }
+            $r = $conn->query("SELECT COUNT(*) FROM push_subscriptions $wherePrevPush"); if($r){ $periodPrevPushSubs=(int)($r->fetch_row()[0]??0); }
+        }
 
         // Favorites
-        $r = $conn->query("SELECT COUNT(*) FROM favorites $whereCreated"); if($r){ $periodNewFavorites=(int)($r->fetch_row()[0]??0); }
-        $r = $conn->query("SELECT COUNT(*) FROM favorites $wherePrevCreated"); if($r){ $periodPrevFavorites=(int)($r->fetch_row()[0]??0); }
+        if ($favTable !== '' && $hasFavCreatedAt) {
+            $r = $conn->query("SELECT COUNT(*) FROM `{$favTable}` $whereCreated"); if($r){ $periodNewFavorites=(int)($r->fetch_row()[0]??0); }
+            $r = $conn->query("SELECT COUNT(*) FROM `{$favTable}` $wherePrevCreated"); if($r){ $periodPrevFavorites=(int)($r->fetch_row()[0]??0); }
+        }
 
         // Friends
-        $r = $conn->query("SELECT COUNT(*) FROM friends $whereCreated"); if($r){ $periodNewFriends=(int)($r->fetch_row()[0]??0); }
-        $r = $conn->query("SELECT COUNT(*) FROM friends $wherePrevCreated"); if($r){ $periodPrevFriends=(int)($r->fetch_row()[0]??0); }
+        if ($hasFriendsTbl) {
+            $r = $conn->query("SELECT COUNT(*) FROM friends $whereCreated"); if($r){ $periodNewFriends=(int)($r->fetch_row()[0]??0); }
+            $r = $conn->query("SELECT COUNT(*) FROM friends $wherePrevCreated"); if($r){ $periodPrevFriends=(int)($r->fetch_row()[0]??0); }
+        }
     }
 
     // Recent songs (filtered by period)
@@ -606,14 +679,14 @@ $searchPlaceholder = 'Search stats...';
         <div class="stat" style="margin-bottom:0;">
           <div class="stat-row">
             <div>
-              <div class="stat-label"><?= __('Ակտիվ Տեղադրումներ (PWA Installs)') ?></div>
+              <div class="stat-label"><?= __('Ակտիվ Տեղադրումներ (App & PWA)') ?></div>
               <div class="stat-value"><?= number_format($totalInstalls) ?></div>
             </div>
             <div class="stat-icon" style="background:#e6f9f3; color:#05cd99;">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
             </div>
           </div>
-          <?= getTrendHtml($periodNewInstalls, $periodPrevInstalls, $period, number_format($mainInstalls) . ' ' . __('Գլխավոր App') . ' · ' . number_format($adminInstalls) . ' ' . __('Admin App')) ?>
+          <?= getTrendHtml($periodNewInstalls, $periodPrevInstalls, $period, number_format($mainInstalls) . ' ' . __('PWA') . ' · ' . number_format($nativeInstalls) . ' ' . __('iOS/Android') . ' · ' . number_format($adminInstalls) . ' ' . __('Admin')) ?>
         </div>
 
         <!-- Card 4: Push Subscriptions -->
