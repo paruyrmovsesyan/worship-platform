@@ -1181,6 +1181,91 @@ if ($action === 'get_calendar') {
 }
 
 // =========================================================================
+// UPDATE CHURCH DETAILS (PASTOR / LEADER ONLY)
+// =========================================================================
+if ($action === 'update_church') {
+    if ($uid <= 0) wp_church_out(['ok' => false, 'error' => 'Unauthorized'], 401);
+    $in = wp_church_json_input();
+    $churchId = (int)($in['church_id'] ?? 0);
+    $name = trim((string)($in['name'] ?? ''));
+    $city = trim((string)($in['city'] ?? ''));
+    $serviceTime = trim((string)($in['service_time'] ?? ''));
+    $description = trim((string)($in['description'] ?? ''));
+    $isOpen = !empty($in['is_open']) ? 1 : 0;
+
+    if ($churchId <= 0 || mb_strlen($name) < 2) {
+        wp_church_out(['ok' => false, 'error' => 'Invalid church data'], 400);
+    }
+
+    if ($pdo) {
+        try {
+            $stCheck = $pdo->prepare("SELECT role, status FROM church_members WHERE church_id = ? AND user_id = ? LIMIT 1");
+            $stCheck->execute([$churchId, $uid]);
+            $me = $stCheck->fetch(PDO::FETCH_ASSOC);
+            if (!$me || $me['status'] !== 'approved' || !in_array($me['role'], ['pastor', 'leader'], true)) {
+                wp_church_out(['ok' => false, 'error' => 'Leader access required'], 403);
+            }
+            $stUp = $pdo->prepare("UPDATE churches SET name = ?, city = ?, service_time = ?, description = ?, is_open = ? WHERE id = ?");
+            $stUp->execute([$name, $city, $serviceTime, $description, $isOpen, $churchId]);
+            wp_church_out(['ok' => true]);
+        } catch (Throwable $e) {
+            wp_church_out(['ok' => false, 'error' => 'Failed to update church'], 500);
+        }
+    }
+
+    $store = wp_church_file_store_load();
+    $isLeader = false;
+    foreach ($store['members'] as $m) {
+        if ((int)$m['church_id'] === $churchId && (int)$m['user_id'] === $uid && $m['status'] === 'approved' && in_array($m['role'], ['pastor', 'leader'], true)) {
+            $isLeader = true;
+            break;
+        }
+    }
+    if (!$isLeader) wp_church_out(['ok' => false, 'error' => 'Leader access required'], 403);
+    foreach ($store['churches'] as &$c) {
+        if ((int)$c['id'] === $churchId) {
+            $c['name'] = $name;
+            $c['city'] = $city;
+            $c['service_time'] = $serviceTime;
+            $c['description'] = $description;
+            $c['is_open'] = $isOpen;
+            break;
+        }
+    }
+    unset($c);
+    wp_church_file_store_save($store);
+    wp_church_out(['ok' => true]);
+}
+
+// =========================================================================
+// LEAVE CHURCH
+// =========================================================================
+if ($action === 'leave_church') {
+    if ($uid <= 0) wp_church_out(['ok' => false, 'error' => 'Unauthorized'], 401);
+    $in = wp_church_json_input();
+    $churchId = (int)($in['church_id'] ?? 0);
+    if ($churchId <= 0) wp_church_out(['ok' => false, 'error' => 'Invalid church'], 400);
+
+    if ($pdo) {
+        try {
+            $st = $pdo->prepare("DELETE FROM church_members WHERE church_id = ? AND user_id = ?");
+            $st->execute([$churchId, $uid]);
+            wp_church_out(['ok' => true]);
+        } catch (Throwable $e) {
+            wp_church_out(['ok' => false, 'error' => 'Failed to leave church'], 500);
+        }
+    }
+
+    $store = wp_church_file_store_load();
+    $store['members'] = array_values(array_filter(
+        $store['members'],
+        static fn($m) => !((int)$m['church_id'] === $churchId && (int)$m['user_id'] === $uid)
+    ));
+    wp_church_file_store_save($store);
+    wp_church_out(['ok' => true]);
+}
+
+// =========================================================================
 // FEEDBACK / REPORT CONTENT
 // =========================================================================
 if ($action === 'submit_feedback') {

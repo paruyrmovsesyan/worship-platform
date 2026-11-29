@@ -74,7 +74,15 @@ export default function ChurchHubApp() {
   const [members, setMembers] = useState([]);
   const [pendingMembers, setPendingMembers] = useState([]);
   const [selectedChurchId, setSelectedChurchId] = useState(0);
-  const [showMembersList, setShowMembersList] = useState(false);
+
+  // Edit Church modal (leaders)
+  const [showEditChurch, setShowEditChurch] = useState(false);
+  const [editChurchName, setEditChurchName] = useState('');
+  const [editChurchCity, setEditChurchCity] = useState('');
+  const [editChurchService, setEditChurchService] = useState('');
+  const [editChurchDesc, setEditChurchDesc] = useState('');
+  const [editChurchOpen, setEditChurchOpen] = useState(true);
+  const [savingChurchEdit, setSavingChurchEdit] = useState(false);
 
   // Composer sheet
   const [showComposer, setShowComposer] = useState(false);
@@ -283,7 +291,26 @@ export default function ChurchHubApp() {
     setLoadingChurches(false);
   }, []);
 
-  const loadMyChurch = useCallback(async () => {
+  const roleLabel = useCallback((role) => {
+    const map = language === 'ru'
+      ? { pastor: 'Пастор', leader: 'Лидер', worship_leader: 'Лидер прославления', member: 'Участник' }
+      : language === 'en'
+      ? { pastor: 'Pastor', leader: 'Leader', worship_leader: 'Worship Leader', member: 'Member' }
+      : { pastor: 'Հովիվ', leader: 'Առաջնորդ', worship_leader: 'Փառաբանության առաջնորդ', member: 'Անդամ' };
+    return map[role] || map.member;
+  }, [language]);
+
+  const ministryLabel = useCallback((ministry) => {
+    if (!ministry) return '';
+    const map = language === 'ru'
+      ? { worship: 'Прославление', kids: 'Детское', prayer: 'Молитва', media: 'Медиа', hospitality: 'Гостеприимство' }
+      : language === 'en'
+      ? { worship: 'Worship', kids: 'Kids', prayer: 'Prayer', media: 'Media', hospitality: 'Hospitality' }
+      : { worship: 'Փառաբանություն', kids: 'Մանկական', prayer: 'Աղոթք', media: 'Մեդիա', hospitality: 'Հյուրընկալություն' };
+    return map[ministry] || ministry;
+  }, [language]);
+
+  const loadMyChurch = useCallback(async (targetChurchId = selectedChurchId) => {
     if (!user) {
       setMemberships([]);
       setMembers([]);
@@ -291,7 +318,8 @@ export default function ChurchHubApp() {
       return;
     }
     try {
-      const res = await fetch('/church_api.php?action=my_church', { credentials: 'include' });
+      const qs = targetChurchId > 0 ? `&church_id=${targetChurchId}` : '';
+      const res = await fetch(`/church_api.php?action=my_church${qs}`, { credentials: 'include' });
       const data = await res.json();
       if (data?.ok) {
         setMemberships(data.memberships || []);
@@ -299,7 +327,7 @@ export default function ChurchHubApp() {
         setPendingMembers(data.pending || []);
       }
     } catch { /* ignore */ }
-  }, [user]);
+  }, [user, selectedChurchId]);
 
   useEffect(() => {
     loadFeed();
@@ -656,6 +684,14 @@ export default function ChurchHubApp() {
 
   const handleManageMember = async (targetUserId, decision, val = 'member') => {
     if (!primaryChurch) return;
+    if (decision === 'reject') {
+      const confirmMsg = language === 'ru'
+        ? 'Удалить этого участника из общины?'
+        : language === 'en'
+        ? 'Remove this member from the church?'
+        : 'Հեռացնե՞լ այս անդամին համայնքից։';
+      if (!window.confirm(confirmMsg)) return;
+    }
     triggerHaptic('Light');
     try {
       const payload =
@@ -670,8 +706,81 @@ export default function ChurchHubApp() {
       });
       const data = await res.json();
       if (data?.ok) {
-        loadMyChurch();
+        loadMyChurch(primaryChurch.id);
         showToast(language === 'ru' ? 'Обновлено' : language === 'en' ? 'Updated' : 'Թարմացվեց');
+      } else {
+        showToast(data?.error || ui.error);
+      }
+    } catch {
+      showToast(ui.error);
+    }
+  };
+
+  const openEditChurchModal = () => {
+    if (!primaryChurch) return;
+    setEditChurchName(primaryChurch.name || '');
+    setEditChurchCity(primaryChurch.city || '');
+    setEditChurchService(primaryChurch.service_time || '');
+    setEditChurchDesc(primaryChurch.description || '');
+    setEditChurchOpen(Boolean(Number(primaryChurch.is_open ?? 1)));
+    setShowEditChurch(true);
+  };
+
+  const handleUpdateChurch = async (e) => {
+    e.preventDefault();
+    if (!primaryChurch || savingChurchEdit) return;
+    setSavingChurchEdit(true);
+    try {
+      const res = await fetch('/church_api.php?action=update_church', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          church_id: primaryChurch.id,
+          name: editChurchName,
+          city: editChurchCity,
+          service_time: editChurchService,
+          description: editChurchDesc,
+          is_open: editChurchOpen,
+        }),
+      });
+      const data = await res.json();
+      if (data?.ok) {
+        triggerHaptic('Success');
+        setShowEditChurch(false);
+        await Promise.all([loadMyChurch(primaryChurch.id), loadChurches(debouncedChurchQuery)]);
+        showToast(language === 'ru' ? 'Сохранено' : language === 'en' ? 'Saved' : 'Պահպանվեց');
+      } else {
+        showToast(data?.error || ui.error);
+      }
+    } catch {
+      showToast(ui.error);
+    }
+    setSavingChurchEdit(false);
+  };
+
+  const handleLeaveChurch = async () => {
+    if (!primaryChurch) return;
+    const msg = language === 'ru'
+      ? `Выйти из «${primaryChurch.name}»?`
+      : language === 'en'
+      ? `Leave "${primaryChurch.name}"?`
+      : `Դուրս գա՞լ «${primaryChurch.name}» համայնքից։`;
+    if (!window.confirm(msg)) return;
+    triggerHaptic('Medium');
+    try {
+      const res = await fetch('/church_api.php?action=leave_church', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ church_id: primaryChurch.id }),
+      });
+      const data = await res.json();
+      if (data?.ok) {
+        setSelectedChurchId(0);
+        if (feedScope === Number(primaryChurch.id)) setFeedScope(0);
+        await Promise.all([loadMyChurch(0), loadChurches(debouncedChurchQuery)]);
+        showToast(language === 'ru' ? 'Вы вышли из общины' : language === 'en' ? 'Left church' : 'Դուրս եկաք համայնքից');
       }
     } catch {
       showToast(ui.error);
@@ -1136,7 +1245,7 @@ export default function ChurchHubApp() {
 
               <div className="ch2-mc-top">
                 <div>
-                  <span className="ch2-tag type-announcement">{primaryChurch.my_role}</span>
+                  <span className="ch2-tag type-announcement">{roleLabel(primaryChurch.my_role)}</span>
                   <h2 className="ch2-mc-name">{primaryChurch.name}</h2>
                   <p className="ch2-mc-sub">
                     {[primaryChurch.city, primaryChurch.service_time].filter(Boolean).join(' • ') || ui.myChurch}
@@ -1163,15 +1272,21 @@ export default function ChurchHubApp() {
                     </button>
                   </>
                 )}
+                {isLeader && (
+                  <button
+                    type="button"
+                    className="ch2-btn-ghost is-sm"
+                    onClick={openEditChurchModal}
+                  >
+                    {language === 'ru' ? 'Настройки' : language === 'en' ? 'Edit' : 'Խմբագրել'}
+                  </button>
+                )}
                 <button
                   type="button"
-                  className="ch2-btn-ghost is-sm"
-                  onClick={() => {
-                    triggerHaptic('Light');
-                    setShowMembersList((v) => !v);
-                  }}
+                  className="ch2-del-link"
+                  onClick={handleLeaveChurch}
                 >
-                  {ui.members} ({members.length}) {showMembersList ? '▴' : '▾'}
+                  {language === 'ru' ? 'Выйти' : language === 'en' ? 'Leave' : 'Դուրս գալ'}
                 </button>
               </div>
 
@@ -1212,38 +1327,70 @@ export default function ChurchHubApp() {
                 </div>
               )}
 
-              {/* Collapsible Members List */}
-              {showMembersList && (
-                <div className="ch2-subblock">
-                  {members.map((m) => (
-                    <div key={m.user_id} className="ch2-member-row">
-                      <button
-                        type="button"
-                        className="ch2-member-btn"
-                        onClick={() => navigate(`/profile/${m.user_id}`)}
-                      >
-                        <span className="ch2-avatar-sm">{getInitials(m.user_name)}</span>
-                        <div className="ch2-member-info">
-                          <strong>{m.user_name}</strong>
-                          <small>{m.role}{m.ministry ? ` · ${m.ministry}` : ''}</small>
-                        </div>
-                      </button>
-                      {isLeader && Number(m.user_id) !== Number(user?.id) && (
+              {/* Always-Visible Members Directory (tap any member -> profile) */}
+              <div className="ch2-subblock">
+                <div className="ch2-subblock-title">
+                  {ui.members} ({members.length})
+                </div>
+                {members.map((m) => (
+                  <div key={m.user_id} className="ch2-member-row is-stacked-controls">
+                    <button
+                      type="button"
+                      className="ch2-member-btn"
+                      onClick={() => navigate(`/profile/${m.user_id}`)}
+                    >
+                      <span className="ch2-avatar-sm">{getInitials(m.user_name)}</span>
+                      <div className="ch2-member-info">
+                        <strong>{m.user_name}</strong>
+                        <small>
+                          {roleLabel(m.role)}
+                          {m.ministry ? ` · ${ministryLabel(m.ministry)}` : ''}
+                        </small>
+                      </div>
+                    </button>
+                    {isLeader && (
+                      <div className="ch2-member-controls">
                         <select
                           className="ch2-mini-select"
-                          value={m.role}
-                          onChange={(e) => handleManageMember(m.user_id, 'role', e.target.value)}
+                          value={m.ministry || ''}
+                          onChange={(e) => handleManageMember(m.user_id, 'ministry', e.target.value)}
+                          aria-label="Ministry"
                         >
-                          <option value="member">Member</option>
-                          <option value="worship_leader">Worship</option>
-                          <option value="leader">Leader</option>
-                          <option value="pastor">Pastor</option>
+                          <option value="">{language === 'ru' ? 'Служение' : language === 'en' ? 'Ministry' : 'Ծառայություն'}</option>
+                          <option value="worship">{ministryLabel('worship')}</option>
+                          <option value="kids">{ministryLabel('kids')}</option>
+                          <option value="prayer">{ministryLabel('prayer')}</option>
+                          <option value="media">{ministryLabel('media')}</option>
+                          <option value="hospitality">{ministryLabel('hospitality')}</option>
                         </select>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
+                        {Number(m.user_id) !== Number(user?.id) && (
+                          <>
+                            <select
+                              className="ch2-mini-select"
+                              value={m.role}
+                              onChange={(e) => handleManageMember(m.user_id, 'role', e.target.value)}
+                              aria-label="Role"
+                            >
+                              <option value="member">{roleLabel('member')}</option>
+                              <option value="worship_leader">{roleLabel('worship_leader')}</option>
+                              <option value="leader">{roleLabel('leader')}</option>
+                              <option value="pastor">{roleLabel('pastor')}</option>
+                            </select>
+                            <button
+                              type="button"
+                              className="ch2-del-link is-compact"
+                              onClick={() => handleManageMember(m.user_id, 'reject')}
+                              aria-label="Remove member"
+                            >
+                              ✕
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
             </div>
           ) : (
             /* Clean Join-by-Code + Create Card when not in a church yet */
@@ -1536,6 +1683,57 @@ export default function ChurchHubApp() {
               </button>
               <button type="submit" className="ch2-btn-primary" disabled={submittingChurch}>
                 {submittingChurch ? '...' : ui.createChurch}
+              </button>
+            </div>
+          </form>
+        </div>,
+        document.body,
+      )}
+
+      {showEditChurch && createPortal(
+        <div className="ch2-modal-backdrop" onClick={() => setShowEditChurch(false)}>
+          <form className="ch2-sheet" onClick={(e) => e.stopPropagation()} onSubmit={handleUpdateChurch}>
+            <div className="ch2-sheet-handle" />
+            <h3>{language === 'ru' ? 'Настройки общины' : language === 'en' ? 'Edit Church' : 'Խմբագրել համայնքը'}</h3>
+            <input
+              type="text"
+              className="ch2-input"
+              required
+              placeholder={language === 'ru' ? 'Название' : language === 'en' ? 'Name' : 'Անվանումը'}
+              value={editChurchName}
+              onChange={(e) => setEditChurchName(e.target.value)}
+            />
+            <input
+              type="text"
+              className="ch2-input"
+              placeholder={language === 'ru' ? 'Город' : language === 'en' ? 'City' : 'Քաղաք'}
+              value={editChurchCity}
+              onChange={(e) => setEditChurchCity(e.target.value)}
+            />
+            <input
+              type="text"
+              className="ch2-input"
+              placeholder={language === 'ru' ? 'Время собраний' : language === 'en' ? 'Service time' : 'Հավաքների ժամ'}
+              value={editChurchService}
+              onChange={(e) => setEditChurchService(e.target.value)}
+            />
+            <textarea
+              className="ch2-input"
+              rows={2}
+              placeholder={language === 'ru' ? 'Описание' : language === 'en' ? 'Description' : 'Նկարագրություն'}
+              value={editChurchDesc}
+              onChange={(e) => setEditChurchDesc(e.target.value)}
+            />
+            <label className="ch2-check">
+              <input type="checkbox" checked={editChurchOpen} onChange={(e) => setEditChurchOpen(e.target.checked)} />
+              <span>{language === 'ru' ? 'Открытое вступление' : language === 'en' ? 'Open join (no approval needed)' : 'Բաց միացում (առանց հաստատման)'}</span>
+            </label>
+            <div className="ch2-sheet-foot">
+              <button type="button" className="ch2-btn-ghost" onClick={() => setShowEditChurch(false)}>
+                {ui.close}
+              </button>
+              <button type="submit" className="ch2-btn-primary" disabled={savingChurchEdit}>
+                {savingChurchEdit ? '...' : ui.save}
               </button>
             </div>
           </form>
