@@ -888,21 +888,39 @@ body.is-app.light-mode.editorial-theme .church-modal-backdrop {
 }
 
 body.is-app .church-app-v2 {
+  width: 100% !important;
+  max-width: 100vw !important;
+  min-width: 0 !important;
+  overflow-x: clip !important;
+  box-sizing: border-box !important;
   padding: calc(var(--sat, env(safe-area-inset-top, 0px)) + 10px) 14px calc(var(--bottom-nav-total-offset, 92px) + 48px) !important;
   color: var(--ch-text);
 }
 
+body.is-app .church-app-v2 *,
+body.is-app .church-app-v2 *::before,
+body.is-app .church-app-v2 *::after {
+  box-sizing: border-box;
+}
+
 body.is-app .church-app-v2 .church-hero-bar {
+  display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 12px;
   margin-bottom: 14px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 body.is-app .church-app-v2 .church-hero-title-row {
   display: flex;
   align-items: center;
   gap: 12px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 body.is-app .church-app-v2 .church-back-btn {
@@ -951,6 +969,9 @@ body.is-app .church-app-v2 .church-app-tabs {
   display: flex;
   align-items: center;
   gap: 6px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
@@ -1028,7 +1049,16 @@ body.is-app .church-app-v2 .church-toast {
 }
 
 /* Scope row horizontal scroll on mobile */
+body.is-app .church-app-v2 .church-feed-controls {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
 body.is-app .church-app-v2 .church-scope-row {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   flex-wrap: nowrap;
   overflow-x: auto;
   scrollbar-width: none;
@@ -1047,12 +1077,70 @@ body.is-app .church-app-v2 .church-scope-row .church-pill {
 
 /* Cards, buttons, pills */
 body.is-app .church-app-v2 .church-card {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   background: var(--ch-surface);
   border: 1px solid var(--ch-border);
   border-radius: 18px;
   padding: 15px;
   box-shadow: var(--ch-shadow);
   color: var(--ch-text);
+  overflow: hidden;
+}
+
+body.is-app .church-app-v2 .church-post-title,
+body.is-app .church-app-v2 .church-post-body,
+body.is-app .church-app-v2 .church-dir-desc,
+body.is-app .church-app-v2 .church-dir-meta,
+body.is-app .church-app-v2 .church-post-meta {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+body.is-app .church-app-v2 .church-post-actions {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+body.is-app .church-app-v2 .church-rsvp-group {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+
+body.is-app .church-app-v2 .church-grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  width: 100%;
+  max-width: 100%;
+}
+
+body.is-app .church-app-v2 .church-directory-bar {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+body.is-app .church-app-v2 .church-search-inp {
+  min-width: 0;
+  width: 100%;
+  flex: 1 1 100%;
+}
+
+body.is-app .church-app-v2 .church-invite-join {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+body.is-app .church-app-v2 .church-invite-join .church-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+}
+
+body.is-app .church-app-v2 .church-amber-btn,
+body.is-app .church-app-v2 .church-pill {
+  max-width: 100%;
 }
 
 body.is-app .church-app-v2 .church-post {
