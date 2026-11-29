@@ -23,6 +23,12 @@ export default function MobileNav() {
   const tabTransitionRef = useRef(null);
   const suppressClickUntilRef = useRef(0);
 
+  // Clear stale optimisticTab as soon as the route actually changes so
+  // subsequent swipes or back navigations never match an old fromPath.
+  useEffect(() => {
+    setOptimisticTab((prev) => (prev && prev.fromPath !== location.pathname ? null : prev));
+  }, [location.pathname]);
+
   useEffect(() => {
     const handleFocusIn = (e) => {
       const tag = e.target?.tagName?.toLowerCase();
