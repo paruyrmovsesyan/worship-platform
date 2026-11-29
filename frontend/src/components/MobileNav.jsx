@@ -206,7 +206,7 @@ export default function MobileNav() {
     },
   ];
 
-  const switchNativeTab = useCallback((path) => {
+  const switchNativeTab = useCallback((path, swipeDirection = null) => {
     const targetPathname = path.split('?')[0];
     if (targetPathname === location.pathname || tabTransitionRef.current || window.__wpNativeTransitionInFlight) return;
     const performNavigation = () => navigate(path, { replace: true });
@@ -238,6 +238,8 @@ export default function MobileNav() {
 
     let timeoutId = null;
     let completed = false;
+    const exitX = swipeDirection === 'left' ? '-18px' : swipeDirection === 'right' ? '18px' : '0px';
+    const exitY = swipeDirection ? '0px' : '4px';
     const finishTabSwitch = (event) => {
       if (completed || (event?.detail?.pathname && event.detail.pathname !== targetPathname)) return;
       completed = true;
@@ -246,8 +248,8 @@ export default function MobileNav() {
       if (coverLayer) {
         coverLayer.animate([
           { opacity: 1, transform: 'translate3d(0, 0, 0)' },
-          { opacity: 0, transform: 'translate3d(0, 4px, 0)' }
-        ], { duration: 180, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' })
+          { opacity: 0, transform: `translate3d(${exitX}, ${exitY}, 0)` }
+        ], { duration: 190, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', fill: 'forwards' })
           .finished.then(() => coverLayer?.remove()).catch(() => coverLayer?.remove());
       }
       if (tabTransitionRef.current === transitionToken) tabTransitionRef.current = null;
@@ -263,9 +265,11 @@ export default function MobileNav() {
   }, [isNativeApp, location.pathname, navigate]);
 
   useEffect(() => {
-    if (!isNativeApp || !['/', '/songs', '/chats', '/profile', '/login'].includes(location.pathname)) {
+    const primaryPaths = ['/', '/songs', '/chats', '/profile', '/login'];
+    if (!primaryPaths.includes(location.pathname)) {
       return undefined;
     }
+
     let start = null;
     const isHorizontalScroller = (target) => {
       for (let node = target; node && node !== document.body; node = node.parentElement) {
@@ -275,32 +279,69 @@ export default function MobileNav() {
       }
       return false;
     };
+
     const onStart = (event) => {
-      if (event.touches.length !== 1 || tabTransitionRef.current ||
-        event.target.closest('input, textarea, select, button, a, [contenteditable], [data-no-swipe], .no-swipe-nav, .mobile-bottom-nav-wrap, .lg-tab-bar, .lg-segmented') ||
-        isHorizontalScroller(event.target)) return;
+      if (
+        event.touches.length !== 1 ||
+        tabTransitionRef.current ||
+        isKeyboardOpen ||
+        document.querySelector('.sla-modal-overlay, .sv-modal-overlay, .modal-backdrop, .modal-overlay, .profile-lang-modal, .drawer-overlay, [data-modal-open="true"]') ||
+        event.target?.closest?.('input, textarea, select, [contenteditable], [data-no-swipe], .no-swipe-nav, .mobile-bottom-nav-wrap, .lg-tab-bar, .lg-segmented') ||
+        isHorizontalScroller(event.target)
+      ) {
+        start = null;
+        return;
+      }
       const touch = event.touches[0];
-      start = { x: touch.clientX, y: touch.clientY };
+      // Leave screen edges free for OS back-swipe gestures
+      if (touch.clientX < 20 || touch.clientX > window.innerWidth - 20) {
+        start = null;
+        return;
+      }
+      start = { x: touch.clientX, y: touch.clientY, t: Date.now() };
     };
+
+    const onCancel = () => {
+      start = null;
+    };
+
     const onEnd = (event) => {
       if (!start || event.changedTouches.length !== 1) return;
       const touch = event.changedTouches[0];
       const dx = touch.clientX - start.x;
       const dy = touch.clientY - start.y;
+      const dt = Date.now() - start.t;
       start = null;
-      if (Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-      const tabs = ['/', '/songs', '/chats', user ? '/profile' : '/login'];
-      const index = tabs.indexOf(location.pathname);
-      const target = tabs[index + (dx < 0 ? 1 : -1)];
-      if (target && guardPath(target)) switchNativeTab(target);
+
+      if (Math.abs(dx) < 58 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
+      if (dt > 750 && Math.abs(dx) < 95) return;
+
+      const tabs = ['/', '/songs', '/chats', profilePath];
+      const currentIndex = location.pathname === '/login' || location.pathname === '/profile'
+        ? 3
+        : tabs.indexOf(location.pathname);
+      if (currentIndex === -1) return;
+
+      const nextIndex = currentIndex + (dx < 0 ? 1 : -1);
+      const target = tabs[nextIndex];
+      if (!target || !guardPath(target)) return;
+
+      triggerHaptic('Light');
+      flushSync(() => {
+        setOptimisticTab({ fromPath: location.pathname, target });
+      });
+      switchNativeTab(target, dx < 0 ? 'left' : 'right');
     };
+
     document.addEventListener('touchstart', onStart, { passive: true });
     document.addEventListener('touchend', onEnd, { passive: true });
+    document.addEventListener('touchcancel', onCancel, { passive: true });
     return () => {
       document.removeEventListener('touchstart', onStart);
       document.removeEventListener('touchend', onEnd);
+      document.removeEventListener('touchcancel', onCancel);
     };
-  }, [isNativeApp, location.pathname, user, guardPath, switchNativeTab]);
+  }, [location.pathname, profilePath, isKeyboardOpen, guardPath, switchNativeTab]);
 
   const handleTabChange = (nextPath) => {
     if (!nextPath || !guardPath(nextPath)) return;
