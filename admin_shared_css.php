@@ -691,27 +691,70 @@ body.wp-admin-app {
   /* Topbar Mobile */
   .app-topbar,
   body.wp-admin-app .app-topbar {
-    padding-top: calc(12px + var(--sat));
-    padding-bottom: 12px;
-    padding-left: calc(14px + var(--sal));
-    padding-right: calc(14px + var(--sar));
+    padding-top: calc(10px + var(--sat));
+    padding-bottom: 10px;
+    padding-left: calc(12px + var(--sal));
+    padding-right: calc(12px + var(--sar));
     margin: 0;
+    gap: 8px;
     background: rgba(244, 247, 254, 0.94);
     backdrop-filter: blur(16px);
     -webkit-backdrop-filter: blur(16px);
     border-bottom: 1px solid var(--line);
+  }
+  html[data-admin-theme="dark"] .app-topbar,
+  html[data-admin-theme="dark"] body.wp-admin-app .app-topbar {
+    background: rgba(11, 17, 32, 0.94) !important;
+  }
+  html[data-admin-theme="dark"] .sticky-actions,
+  html[data-admin-theme="dark"] body.wp-admin-app .sticky-actions {
+    background: rgba(17, 24, 39, 0.95) !important;
   }
 
   .topbar-date-wrapper span {
     font-size: 13px;
   }
 
+  /* Prevent grid-column: span 2 from breaking 1-col mobile forms */
+  .m-form-row,
+  .ac-grid,
+  .ac-grid-2,
+  .seo-grid,
+  .dashboard-grid {
+    grid-template-columns: 1fr !important;
+  }
+  [style*="grid-column: span"],
+  [style*="grid-column:span"] {
+    grid-column: auto !important;
+  }
+
+  /* Mobile card header & toolbar stacking */
+  .m-card-header,
+  .card-header,
+  .filter-bar {
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+  .filter-left,
+  .filter-right {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px !important;
+  }
+  .filter-left .select-ctrl,
+  .filter-left input[type="search"],
+  .filter-left input[type="text"] {
+    flex: 1 1 140px;
+    min-width: 0;
+  }
+
   /* Topbar search mobile */
   .search-box input {
-    width: 170px;
+    width: 160px;
   }
   .search-box input:focus {
-    width: 220px;
+    width: 200px;
   }
 
   /* Content area global normalization */
@@ -808,6 +851,11 @@ body.wp-admin-app {
   .app-bottom-nav a.active,
   .app-bottom-nav button.active {
     color: var(--primary);
+    background: rgba(58, 45, 255, 0.09);
+  }
+  html[data-admin-theme="dark"] .app-bottom-nav a.active,
+  html[data-admin-theme="dark"] .app-bottom-nav button.active {
+    background: rgba(99, 102, 241, 0.16);
   }
 
   .app-bottom-nav a.active .bottom-nav-icon-wrap,
@@ -946,9 +994,23 @@ body.wp-admin-app {
     grid-template-columns: 1fr !important;
   }
 
-  /* Compact topbar date */
-  .topbar-date-wrapper span {
+  /* Compact mobile topbar — zero horizontal overflow */
+  .topbar-date-wrapper {
     display: none !important;
+  }
+  .app-topbar .search-box {
+    display: none !important;
+  }
+  .topbar-mobile-brand {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 7px;
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .topbar-username {
     display: none !important;
@@ -960,21 +1022,88 @@ body.wp-admin-app {
     display: none !important;
   }
 
-  /* Search box compact on tiny screens */
-  .search-box input {
-    width: 120px;
-  }
-  .search-box input:focus {
-    width: 170px;
-  }
-
   .topbar-right {
-    gap: 8px;
+    gap: 7px;
   }
   .topbar-avatar,
-  .bell-btn {
+  .bell-btn,
+  .topbar-icon-btn,
+  .topbar-cmdk-btn {
     width: 38px;
     height: 38px;
+  }
+
+  /* Swipeable single-row chips & tabs on phones */
+  .admin-chip-bar,
+  .m-tabs-nav {
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+  .admin-chip-bar::-webkit-scrollbar,
+  .m-tabs-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .admin-chip,
+  .m-tab-btn {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  /* Stack error monitor cards vertically on phones */
+  .error-card-item {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+    padding: 14px !important;
+  }
+  .error-card-item > div:last-child {
+    flex-direction: row !important;
+    flex-wrap: wrap;
+    width: 100%;
+    align-self: stretch !important;
+  }
+  .error-card-item > div:last-child .btn-tool {
+    flex: 1 1 auto;
+    justify-content: center;
+    min-height: 38px;
+  }
+
+  /* Mobile editor header & footer polish */
+  .editor-header {
+    gap: 10px;
+    padding: calc(14px + var(--sat)) 14px 12px !important;
+  }
+  .editor-header h3 {
+    font-size: 17px !important;
+    line-height: 1.25;
+  }
+  .editor-footer .btn {
+    min-height: 44px;
+  }
+
+  /* Command palette positioned near top on phones so keyboard doesn't cover results */
+  .cmdk-backdrop {
+    padding: max(14px, var(--sat)) 12px 16px !important;
+  }
+  .cmdk-list {
+    max-height: 52dvh !important;
+  }
+
+  /* Toolbar buttons wrap cleanly on phones */
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch !important;
+  }
+  .toolbar-left {
+    width: 100%;
+  }
+  .toolbar > .btn-primary,
+  .toolbar > button#newSongBtn {
+    width: 100%;
+    justify-content: center;
   }
 }
 

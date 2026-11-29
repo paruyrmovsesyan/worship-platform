@@ -129,6 +129,7 @@ $adminEmail        = $adminEmail ?? '';
     <button class="mobile-menu-btn" onclick="toggleAdminMobileDrawer(event)" title="Toggle Menu" aria-label="Toggle Menu">
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
     </button>
+    <span class="topbar-mobile-brand" style="display:none;">Worship Admin</span>
     <!-- Date / Brand Indicator -->
     <div class="topbar-date-wrapper" style="display:flex; align-items:center; gap:8px; color:var(--text); font-weight:700; font-size:14px; min-width:0;">
       <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
@@ -378,6 +379,7 @@ $adminEmail        = $adminEmail ?? '';
         _notifCache = items;
 
         var errBadge = document.getElementById('sidebarActiveErrorsBadge');
+        var mobErrDot = document.getElementById('mobileMenuErrorDot');
         var activeErrors = Number(data.active_errors || 0);
         if (errBadge) {
           if (activeErrors > 0) {
@@ -387,6 +389,9 @@ $adminEmail        = $adminEmail ?? '';
             errBadge.textContent = '';
             errBadge.classList.remove('visible');
           }
+        }
+        if (mobErrDot) {
+          mobErrDot.style.display = activeErrors > 0 ? '' : 'none';
         }
       })
       .catch(function() {});

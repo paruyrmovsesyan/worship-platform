@@ -164,6 +164,7 @@ $menuLabel = ($adminLang === 'ru' ? 'Меню' : ($adminLang === 'en' ? 'Menu' :
       <?php if ($isSubPage): ?>
         <span class="bottom-nav-dot" title="<?= htmlspecialchars($navItems[$activePage]['label'] ?? '') ?>"></span>
       <?php endif; ?>
+      <span id="mobileMenuErrorDot" class="bottom-nav-dot" style="display:none; background:var(--danger); box-shadow:0 0 6px rgba(238,93,80,0.7);" title="Ակտիվ սխալներ"></span>
     </div>
     <span><?= htmlspecialchars($menuLabel) ?></span>
   </button>
