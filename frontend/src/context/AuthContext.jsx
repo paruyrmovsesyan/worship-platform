@@ -72,20 +72,26 @@ const clearUserCacheScope = async (userId) => {
   });
 };
 
+const claimedSocialTokens = new Set();
+
 export const AuthProvider = ({ children }) => {
   // Hydrate immediately from localStorage so PWA & Web users never experience a logged-out flash on startup
   const [user, setUser] = useState(() => readCachedUser());
   const [loading, setLoading] = useState(() => !readCachedUser());
   const retryTimerRef = useRef(null);
   const checkAuthRef = useRef(null);
+  const authSeqRef = useRef(0);
 
   const checkAuth = useCallback(async (retryCount = 0) => {
+    const seq = ++authSeqRef.current;
+
     if (retryTimerRef.current) {
       clearTimeout(retryTimerRef.current);
       retryTimerRef.current = null;
     }
 
     const scheduleRetry = () => {
+      if (seq !== authSeqRef.current) return;
       if (retryCount < 3) {
         const delayMs = retryCount === 0 ? 1000 : retryCount === 1 ? 2200 : 4000;
         retryTimerRef.current = setTimeout(() => {
@@ -95,36 +101,69 @@ export const AuthProvider = ({ children }) => {
     };
 
     try {
+      // If a native/app social claim is currently in flight, wait for it before checking auth_me
+      // so appStateChange / visibilitychange never races and wipes a freshly claimed session.
+      if (window.__wpSocialClaimPromise) {
+        try {
+          await window.__wpSocialClaimPromise;
+        } catch (_) {}
+        if (seq !== authSeqRef.current) {
+          return readCachedUser();
+        }
+      }
+
       const urlParams = new URLSearchParams(window.location.search);
       const socialToken = urlParams.get('social_login_token');
-      if (socialToken) {
+      let claimedUser = null;
+      if (socialToken && !claimedSocialTokens.has(socialToken)) {
+        claimedSocialTokens.add(socialToken);
+        // Strip token from URL immediately so concurrent checkAuth calls cannot double-claim it
         try {
-          const claimRes = await fetch('/social_auth.php?action=claim_token', {
-            method: 'POST',
-            credentials: 'include',
-            cache: 'no-store',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ token: socialToken }),
-          });
-          const claimData = await claimRes.json();
-          if (claimData.ok) {
-            if (claimData.user) {
+          const cleanParams = new URLSearchParams(window.location.search);
+          cleanParams.delete('social_login_token');
+          const cleanSearch = cleanParams.toString();
+          const newUrl =
+            window.location.pathname +
+            (cleanSearch ? `?${cleanSearch}` : '') +
+            window.location.hash;
+          window.history.replaceState(null, '', newUrl);
+        } catch (_) {}
+
+        const claimPromise = (async () => {
+          try {
+            const claimRes = await fetch('/social_auth.php?action=claim_token', {
+              method: 'POST',
+              credentials: 'include',
+              cache: 'no-store',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ token: socialToken }),
+            });
+            const claimData = await claimRes.json();
+            if (claimData?.ok && claimData.user) {
               setUser(claimData.user);
               try {
                 localStorage.setItem('worship_user', JSON.stringify(claimData.user));
               } catch (_) {}
+              return claimData.user;
             }
-            const newUrl =
-              window.location.pathname +
-              window.location.search
-                .replace(new RegExp(`([?&])social_login_token=${socialToken}(&|$)`), '$1')
-                .replace(/[?&]$/, '') +
-              window.location.hash;
-            window.history.replaceState(null, '', newUrl);
+          } catch (e) {
+            console.error('Failed to claim social token', e);
           }
-        } catch (e) {
-          console.error('Failed to claim social token', e);
+          return null;
+        })();
+
+        window.__wpSocialClaimPromise = claimPromise;
+        try {
+          claimedUser = await claimPromise;
+        } finally {
+          if (window.__wpSocialClaimPromise === claimPromise) {
+            window.__wpSocialClaimPromise = null;
+          }
         }
+      }
+
+      if (seq !== authSeqRef.current) {
+        return readCachedUser();
       }
 
       const res = await fetch('/auth_me.php', {
@@ -133,13 +172,21 @@ export const AuthProvider = ({ children }) => {
         headers: { Accept: 'application/json' },
       });
 
-      if (!res.ok) {
-        // Server busy (e.g. 503 during startup burst) — preserve cached user and retry automatically
-        scheduleRetry();
+      if (seq !== authSeqRef.current) {
         return readCachedUser();
       }
 
+      if (!res.ok) {
+        // Server busy (e.g. 503 during startup burst) — preserve cached user and retry automatically
+        scheduleRetry();
+        return claimedUser || readCachedUser();
+      }
+
       const data = await res.json();
+      if (seq !== authSeqRef.current) {
+        return readCachedUser();
+      }
+
       if (data && data.loggedIn && data.user) {
         setUser((prev) => {
           try {
@@ -158,14 +205,23 @@ export const AuthProvider = ({ children }) => {
       if (data && data.dbUnavailable) {
         // Temporary DB connection saturation while restoring remember_me — keep cached user & retry
         scheduleRetry();
-        return readCachedUser();
+        return claimedUser || readCachedUser();
+      }
+
+      // If we just claimed a fresh social login token, do not wipe the user on a same-tick cookie lag.
+      if (claimedUser) {
+        setUser((prev) => prev || claimedUser);
+        scheduleRetry();
+        return claimedUser;
       }
 
       // If initial auth check returned loggedIn:false on app launch, do NOT wipe cached user on frame 0.
       // Schedule one retry to let cookies/native session restore cleanly.
-      if (retryCount === 0 && readCachedUser()) {
+      const cached = readCachedUser();
+      if (retryCount === 0 && cached) {
+        setUser((prev) => prev || cached);
         scheduleRetry();
-        return readCachedUser();
+        return cached;
       }
 
       setUser(null);
@@ -179,7 +235,9 @@ export const AuthProvider = ({ children }) => {
       scheduleRetry();
       return readCachedUser();
     } finally {
-      setLoading(false);
+      if (seq === authSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, []);
 

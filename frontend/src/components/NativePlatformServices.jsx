@@ -115,6 +115,8 @@ export default function NativePlatformServices() {
       else handles.push(handle);
     };
 
+    const claimedNativeTokens = new Set();
+
     addHandle(CapacitorApp.addListener('appUrlOpen', async ({ url }) => {
       Browser.close().catch(() => {});
       const rawPath = notificationPath({ url });
@@ -126,23 +128,45 @@ export default function NativePlatformServices() {
         if (socialToken) {
           parsed.searchParams.delete('social_login_token');
           const cleanPath = `${parsed.pathname}${parsed.search}${parsed.hash}` || '/';
-          try {
-            const claimRes = await fetch('/social_auth.php?action=claim_token', {
-              method: 'POST',
-              credentials: 'include',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ token: socialToken }),
-            });
-            if (claimRes.ok) {
-              const claimData = await claimRes.json().catch(() => null);
-              if (claimData?.user) {
-                try {
-                  localStorage.setItem('worship_user', JSON.stringify(claimData.user));
-                } catch (_) {}
+          if (claimedNativeTokens.has(socialToken)) {
+            performNativeNavigation(cleanPath);
+            return;
+          }
+          claimedNativeTokens.add(socialToken);
+
+          const claimPromise = (async () => {
+            try {
+              const claimRes = await fetch('/social_auth.php?action=claim_token', {
+                method: 'POST',
+                credentials: 'include',
+                cache: 'no-store',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ token: socialToken }),
+              });
+              if (claimRes.ok) {
+                const claimData = await claimRes.json().catch(() => null);
+                if (claimData?.user) {
+                  try {
+                    localStorage.setItem('worship_user', JSON.stringify(claimData.user));
+                  } catch (_) {}
+                  window.dispatchEvent(new CustomEvent('wp-auth-synced', { detail: claimData.user }));
+                }
+                return claimData?.user || null;
               }
-              await checkAuthRef.current?.();
+            } catch {}
+            return null;
+          })();
+
+          window.__wpSocialClaimPromise = claimPromise;
+          try {
+            await claimPromise;
+          } finally {
+            if (window.__wpSocialClaimPromise === claimPromise) {
+              window.__wpSocialClaimPromise = null;
             }
-          } catch {}
+          }
+
+          await checkAuthRef.current?.();
           performNativeNavigation(cleanPath);
           return;
         }

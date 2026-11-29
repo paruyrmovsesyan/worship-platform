@@ -386,10 +386,25 @@ if ($endpointAction === 'claim_token' && $_SERVER['REQUEST_METHOD'] === 'POST') 
         // Delete it so it can't be claimed again
         $pdo->prepare("DELETE FROM user_sessions WHERE session_key = 'social_login_claim' AND selector = ?")->execute([$token]);
 
-        // Issue session
+        // Issue session only if this client does not already hold a valid DB-backed session
+        // for the same user. Re-issuing on web/same-jar PWA would regenerate the session ID
+        // and overwrite the remember_me selector in user_sessions, causing parallel requests
+        // (e.g. auth_me.php) to invalidate the freshly set cookies and kick the user out.
         $user = wp_social_auth_find_user_by_id($pdo, (int)$claim['user_id']);
         if ($user) {
-            wp_social_auth_issue_session($pdo, $user, (string)($claim['device_name'] ?? 'pwa'), true); // Always issue with remember=true for PWA claim
+            $alreadyAuthenticatedSameUser = !empty($_SESSION['user_id'])
+                && (int)$_SESSION['user_id'] === (int)$user['id']
+                && function_exists('wp_auth_current_session_backed')
+                && wp_auth_current_session_backed($pdo);
+
+            if (!$alreadyAuthenticatedSameUser) {
+                wp_social_auth_issue_session($pdo, $user, (string)($claim['device_name'] ?? 'pwa'), true); // Always issue with remember=true for PWA/Native claim
+            }
+
+            if (session_status() === PHP_SESSION_ACTIVE) {
+                session_write_close();
+            }
+
             echo json_encode([
                 "ok" => true,
                 "user" => [
@@ -403,6 +418,9 @@ if ($endpointAction === 'claim_token' && $_SERVER['REQUEST_METHOD'] === 'POST') 
             exit;
         }
 
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
         echo json_encode(["ok" => true], JSON_UNESCAPED_UNICODE);
         exit;
     } catch (Throwable $e) {
