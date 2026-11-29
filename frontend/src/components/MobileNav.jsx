@@ -21,6 +21,7 @@ export default function MobileNav() {
   const [isKeyboardOpen, setIsKeyboardOpen] = useState(false);
   const [optimisticTab, setOptimisticTab] = useState(null);
   const tabTransitionRef = useRef(null);
+  const suppressClickUntilRef = useRef(0);
 
   useEffect(() => {
     const handleFocusIn = (e) => {
@@ -316,9 +317,9 @@ export default function MobileNav() {
       if (Math.abs(dx) < 58 || Math.abs(dx) < Math.abs(dy) * 1.35) return;
       if (dt > 750 && Math.abs(dx) < 95) return;
 
-      const tabs = ['/', '/songs', '/chats', profilePath];
+      const tabs = user ? ['/', '/songs', '/chats', profilePath] : ['/', '/songs', profilePath];
       const currentIndex = location.pathname === '/login' || location.pathname === '/profile'
-        ? 3
+        ? tabs.length - 1
         : tabs.indexOf(location.pathname);
       if (currentIndex === -1) return;
 
@@ -326,6 +327,9 @@ export default function MobileNav() {
       const target = tabs[nextIndex];
       if (!target || !guardPath(target)) return;
 
+      // Swallow the synthetic click event that mobile browsers fire right after touchend
+      // so swiping across a button/card (e.g. Friends on Chats/Profile) never triggers its onClick.
+      suppressClickUntilRef.current = Date.now() + 450;
       triggerHaptic('Light');
       flushSync(() => {
         setOptimisticTab({ fromPath: location.pathname, target });
@@ -333,15 +337,24 @@ export default function MobileNav() {
       switchNativeTab(target, dx < 0 ? 'left' : 'right');
     };
 
+    const onClickCapture = (event) => {
+      if (Date.now() < suppressClickUntilRef.current) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    };
+
     document.addEventListener('touchstart', onStart, { passive: true });
     document.addEventListener('touchend', onEnd, { passive: true });
     document.addEventListener('touchcancel', onCancel, { passive: true });
+    document.addEventListener('click', onClickCapture, true);
     return () => {
       document.removeEventListener('touchstart', onStart);
       document.removeEventListener('touchend', onEnd);
       document.removeEventListener('touchcancel', onCancel);
+      document.removeEventListener('click', onClickCapture, true);
     };
-  }, [location.pathname, profilePath, isKeyboardOpen, guardPath, switchNativeTab]);
+  }, [location.pathname, profilePath, user, isKeyboardOpen, guardPath, switchNativeTab]);
 
   const handleTabChange = (nextPath) => {
     if (!nextPath || !guardPath(nextPath)) return;
