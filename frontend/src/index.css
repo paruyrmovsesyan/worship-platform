@@ -380,9 +380,32 @@ main { flex: 1; }
   body.wp-standalone-app main {
     width: 100%;
     max-width: 100vw;
+    min-width: 0;
     overflow-x: clip;
     overflow-y: visible;
     box-sizing: border-box;
+  }
+
+  /* Guarantee no app page or child can ever push horizontally outside the phone viewport */
+  body.is-app main > *,
+  body.wp-standalone-app main > * {
+    width: 100%;
+    max-width: 100vw;
+    min-width: 0;
+    overflow-x: clip;
+    box-sizing: border-box;
+  }
+
+  body.is-app main *,
+  body.is-app main *::before,
+  body.is-app main *::after {
+    box-sizing: border-box;
+  }
+
+  body.is-app main img,
+  body.is-app main video,
+  body.is-app main iframe {
+    max-width: 100%;
   }
 
   /* Disable scroll anchoring completely on PWA */
@@ -413,7 +436,17 @@ body.is-native .chats-list-page,
 body.is-native .sll-header,
 body.is-native .friends-page,
 body.is-native .sla-page,
-body.is-native .song-view-page {
+body.is-native .song-view-page,
+body.is-native .service-planner-page,
+body.is-native .media-hub-page,
+body.is-native .worship-studio-hub-page,
+body.is-native .news-page,
+body.is-native .notif-page,
+body.is-native .transpose-page,
+body.is-native .song-request-page,
+body.is-native .favorites-page,
+body.is-native .settings-page,
+body.is-native .user-profile-page {
   padding-top: 6px !important;
 }
 

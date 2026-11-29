@@ -639,9 +639,15 @@ body.is-native .sp-roster-person-input:focus {
 }
 
 body.is-native.light-mode .sp-card,
+body.is-native.light-mode .sp-plans-switcher,
 body.is-native.light-mode .sp-item-row,
 body.is-native.light-mode .sp-roster-row,
-body.is-native.light-mode .sp-modal {
+body.is-native.light-mode .sp-modal,
+body.is-app.light-mode .sp-card,
+body.is-app.light-mode .sp-plans-switcher,
+body.is-app.light-mode .sp-item-row,
+body.is-app.light-mode .sp-roster-row,
+body.is-app.light-mode .sp-modal {
   background: var(--native-surface-elevated);
   border-color: var(--native-hairline);
   color: var(--native-text);
@@ -650,8 +656,37 @@ body.is-native.light-mode .sp-modal {
 
 body.is-native.light-mode .service-planner-page input,
 body.is-native.light-mode .service-planner-page select,
-body.is-native.light-mode .service-planner-page textarea {
+body.is-native.light-mode .service-planner-page textarea,
+body.is-app.light-mode .service-planner-page input,
+body.is-app.light-mode .service-planner-page select,
+body.is-app.light-mode .service-planner-page textarea {
   background: var(--native-surface-2);
   border-color: var(--native-hairline);
   color: var(--native-text);
+}
+
+body.is-app .service-planner-page {
+  width: 100%;
+  max-width: 100vw;
+  min-width: 0;
+  overflow-x: clip;
+  padding: 12px 14px calc(var(--bottom-nav-total-offset, 92px) + 40px);
+  box-sizing: border-box;
+}
+
+body.is-app .sp-plans-switcher,
+body.is-app .sp-plans-left,
+body.is-app .sp-header,
+body.is-app .sp-card,
+body.is-app .sp-item-row,
+body.is-app .sp-roster-row {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+body.is-app .sp-modal {
+  max-height: 86dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }

@@ -66,7 +66,8 @@ body.is-native .chat-page-container .chat-input-field:placeholder-shown {
   text-overflow: ellipsis !important;
 }
 
-body.is-native {
+body.is-native,
+body.is-app {
   -webkit-text-size-adjust: 100% !important;
   text-size-adjust: 100% !important;
   /* Classic Dark (Default) */
@@ -149,7 +150,8 @@ body.is-native {
 }
 
 /* Classic OLED Dark */
-body.is-native.oled-mode {
+body.is-native.oled-mode,
+body.is-app.oled-mode {
   --native-bg: #000000;
   --native-surface-1: rgba(11, 12, 17, 0.95);
   --native-surface-2: rgba(255, 255, 255, 0.045);
@@ -159,7 +161,8 @@ body.is-native.oled-mode {
 }
 
 /* Classic Light */
-body.is-native.light-mode {
+body.is-native.light-mode,
+body.is-app.light-mode {
   --native-bg: #f4f7fb;
   --native-surface-1: rgba(255, 255, 255, 0.96);
   --native-surface-2: rgba(241, 245, 251, 0.92);
@@ -198,7 +201,8 @@ body.is-native.light-mode {
 }
 
 /* Warm Amber / Editorial Dark */
-body.is-native.editorial-theme {
+body.is-native.editorial-theme,
+body.is-app.editorial-theme {
   --native-bg: #141519;
   --native-surface-1: rgba(30, 31, 37, 0.9);
   --native-surface-2: rgba(255, 248, 235, 0.055);
@@ -237,7 +241,8 @@ body.is-native.editorial-theme {
 }
 
 /* Warm Amber OLED Dark */
-body.is-native.oled-mode.editorial-theme {
+body.is-native.oled-mode.editorial-theme,
+body.is-app.oled-mode.editorial-theme {
   --native-bg: #000000;
   --native-surface-1: rgba(15, 14, 12, 0.96);
   --native-surface-2: rgba(255, 248, 235, 0.048);
@@ -246,7 +251,8 @@ body.is-native.oled-mode.editorial-theme {
 }
 
 /* Warm Amber / Editorial Light */
-body.is-native.light-mode.editorial-theme {
+body.is-native.light-mode.editorial-theme,
+body.is-app.light-mode.editorial-theme {
   --native-bg: #faf7f1;
   --native-surface-1: rgba(255, 253, 249, 0.96);
   --native-surface-2: rgba(244, 238, 228, 0.9);

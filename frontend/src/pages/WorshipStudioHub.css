@@ -1659,7 +1659,37 @@ body.is-native.light-mode .wsh-bento-icon {
   border-color: var(--native-hairline);
 }
 
-body.is-native.light-mode .wsh-bento-footer {
+body.is-native.light-mode .wsh-bento-footer,
+body.is-app.light-mode .wsh-bento-footer {
   border-top-color: var(--native-hairline);
+}
+
+/* Remove legacy purple accents & guarantee mobile containment in App Mode */
+body.is-app .worship-studio-hub-page {
+  width: 100%;
+  max-width: 100vw;
+  min-width: 0;
+  overflow-x: clip;
+  box-sizing: border-box;
+}
+
+body.is-app .wsh-simple-header,
+body.is-app .wsh-quick-strip,
+body.is-app .wsh-bento-grid,
+body.is-app .wsh-bento-card {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+body.is-app .wsh-proj-btn-primary,
+body.is-app .wsh-ai-btn {
+  background: var(--native-accent-grad) !important;
+  color: var(--native-accent-on) !important;
+}
+
+body.is-app .wsh-proj-slide-card.is-active,
+body.is-app .wsh-pad-key.is-active {
+  border-color: var(--native-accent) !important;
 }
 

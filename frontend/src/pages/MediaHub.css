@@ -632,8 +632,35 @@ body.is-native.light-mode .media-video-modal {
 }
 
 body.is-native.light-mode .media-cat-pill:not(.active),
-body.is-native.light-mode .media-close-btn {
+body.is-native.light-mode .media-close-btn,
+body.is-app.light-mode .media-cat-pill:not(.active),
+body.is-app.light-mode .media-close-btn {
   background: var(--native-surface-2);
   border-color: var(--native-hairline);
   color: var(--native-text-2);
+}
+
+body.is-app .media-hub-page {
+  width: 100%;
+  max-width: 100vw;
+  min-width: 0;
+  overflow-x: clip;
+  box-sizing: border-box;
+}
+
+body.is-app .media-workspace,
+body.is-app .media-left-rail,
+body.is-app .media-right-rail,
+body.is-app .media-main,
+body.is-app .media-cat-list {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+body.is-app .media-video-modal {
+  max-width: calc(100vw - 24px);
+  max-height: 86dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 }
