@@ -211,6 +211,7 @@ body.wp-standalone-app {
   overflow-y: visible !important;
   overscroll-behavior-x: none;
   overflow-anchor: none !important;
+  padding-top: 0 !important;
 }
 
 body.is-app *,
@@ -245,7 +246,6 @@ body.is-app main {
   overflow-x: clip;
   overflow-y: visible;
   overflow-anchor: none !important;
-  -webkit-overflow-scrolling: touch;
 }
 
 /* Optional: we removed position: fixed from chat-active here to prevent desktop layout bugs. 
@@ -329,8 +329,14 @@ main { flex: 1; }
 }
 
 @media (max-width: 900px) {
-  /* App Mobile uses Bottom Nav, needs bottom padding */
-  body:not(.website-theme) main { padding-bottom: calc(var(--bottom-nav-height) + 20px); }
+  /* App Mobile uses floating Bottom Nav: provide safe-area-aware bottom clearance so
+     scrolling to the bottom never snaps back behind the dock on iOS/Android. */
+  body:not(.website-theme) main {
+    padding-bottom: calc(var(--bottom-nav-total-offset, 98px) + 56px) !important;
+  }
+  body.chat-active:not(.website-theme) main {
+    padding-bottom: 0 !important;
+  }
   /* Website Mobile uses top Navbar, needs top padding */
   body.website-theme main { padding-top: var(--nav-height); }
 
