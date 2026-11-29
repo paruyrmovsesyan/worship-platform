@@ -4,9 +4,9 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { generateQrMatrix } from '../utils/qrSvg';
-import { nativeShare } from '../utils/nativeFeatures';
+import { nativeShare, triggerHaptic } from '../utils/nativeFeatures';
 import { SegmentedControl } from 'glisse';
-import { useIsNativeApp } from '../hooks/useIsPWA';
+import { useIsAppMode } from '../hooks/useIsPWA';
 import { ChurchFeedSkeleton } from '../components/NativeSkeletons';
 import './ChurchHub.css';
 
@@ -17,16 +17,26 @@ function toIsoDate(d) {
   return `${y}-${m}-${day}`;
 }
 
+function getInitials(name) {
+  const parts = String(name || '').trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return '?';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
 export default function ChurchHub() {
   const { user } = useAuth();
   const { language } = useLanguage();
   const navigate = useNavigate();
-  const isNativeApp = useIsNativeApp();
+  const isAppMode = useIsAppMode();
   const [searchParams] = useSearchParams();
+  const joinParam = (searchParams.get('join') || '').trim().toUpperCase();
 
   const [activeTab, setActiveTab] = useState(() => {
     const tParam = searchParams.get('tab');
-    return ['feed', 'calendar', 'rehearsals', 'directory', 'pulse'].includes(tParam) ? tParam : 'feed';
+    if (['feed', 'calendar', 'rehearsals', 'directory', 'pulse'].includes(tParam)) return tParam;
+    if (joinParam) return 'directory';
+    return 'feed';
   });
   const [feedScope, setFeedScope] = useState(0); // 0 = global, >0 = church_id
   const [typeFilter, setTypeFilter] = useState('all'); // all | announcement | event | prayer
@@ -51,21 +61,25 @@ export default function ChurchHub() {
   const [rehSetlistId, setRehSetlistId] = useState(0);
   const [rehNotes, setRehNotes] = useState('');
   const [userSetlists, setUserSetlists] = useState([]);
+  const [submittingRehearsal, setSubmittingRehearsal] = useState(false);
 
   const [churches, setChurches] = useState([]);
   const [churchQuery, setChurchQuery] = useState('');
+  const [debouncedChurchQuery, setDebouncedChurchQuery] = useState('');
   const [loadingChurches, setLoadingChurches] = useState(false);
 
   const [memberships, setMemberships] = useState([]);
   const [members, setMembers] = useState([]);
   const [pendingMembers, setPendingMembers] = useState([]);
+  const [selectedChurchId, setSelectedChurchId] = useState(0);
 
   // Composer state
   const [showComposer, setShowComposer] = useState(false);
   const [postType, setPostType] = useState('prayer');
   const [postTitle, setPostTitle] = useState('');
   const [postBody, setPostBody] = useState('');
-  const [postEventDate, setPostEventDate] = useState('');
+  const [postEventDate, setPostEventDate] = useState(() => toIsoDate(new Date()));
+  const [postEventTime, setPostEventTime] = useState('11:00');
   const [postLocation, setPostLocation] = useState('');
   const [postAnon, setPostAnon] = useState(false);
   const [submittingPost, setSubmittingPost] = useState(false);
@@ -78,73 +92,132 @@ export default function ChurchHub() {
   const [newChurchService, setNewChurchService] = useState('');
   const [newChurchDesc, setNewChurchDesc] = useState('');
   const [newChurchOpen, setNewChurchOpen] = useState(true);
-  const [inviteCodeInput, setInviteCodeInput] = useState(() => (searchParams.get('join') || '').toUpperCase());
+  const [submittingChurch, setSubmittingChurch] = useState(false);
+  const [inviteCodeInput, setInviteCodeInput] = useState(joinParam);
   const [qrInviteTarget, setQrInviteTarget] = useState(null);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [fbText, setFbText] = useState('');
+  const [submittingFeedback, setSubmittingFeedback] = useState(false);
   const [feedback, setFeedback] = useState('');
 
   const ui = useMemo(() => {
     if (language === 'ru') {
       return {
         title: 'Церковь и Община',
-        subtitle: 'Объявления, события, календарь, репетиции, молитвы и общины',
+        subtitle: 'Объявления, календарь, репетиции, молитвы и общины',
         tabs: { feed: 'Лента', calendar: 'Календарь', rehearsals: 'Репетиции', directory: 'Церкви', pulse: 'Моя церковь' },
         globalFeed: 'Общее сообщество',
         types: { all: 'Все', announcement: 'Объявления', event: 'События', prayer: 'Молитвы' },
         newPost: 'Написать / Попросить молитву',
+        servicePlanner: 'Планирование служения',
         prayBtn: 'Молюсь',
         going: 'Приду',
         cant: 'Не смогу',
         join: 'Присоединиться',
         applied: 'Заявка отправлена',
         joined: 'Вы в церкви',
+        openFeed: 'Открыть ленту',
         createChurch: 'Создать церковь / группу',
         joinByCode: 'Войти по коду',
         searchChurches: 'Поиск церкви или города...',
         loginNeeded: 'Войдите, чтобы публиковать записи, подтверждать участие и присоединяться к общине.',
         login: 'Войти',
+        today: 'Сегодня',
+        deleteConfirm: 'Удалить эту запись?',
+        copied: 'Код скопирован',
+        copy: 'Копировать',
+        noItemsOnDate: 'На выбранную дату записей нет — ниже ближайшие события и репетиции:',
+        emptyFeed: 'Записей пока нет. Поделитесь молитвенной просьбой или объявлением.',
+        emptyCal: 'Событий и репетиций для выбранной общины пока нет.',
+        emptyReh: 'Запланированных репетиций пока нет. Назначьте репетицию и прикрепите список песен.',
+        emptyDir: 'Церкви не найдены. Вы можете создать страницу своей церкви сейчас.',
+        membersLabel: 'участников',
+        deleteLabel: 'Удалить',
+        publishLabel: 'Опубликовать',
+        closeLabel: 'Закрыть',
+        saveLabel: 'Сохранить',
+        createLabel: 'Создать',
+        sendLabel: 'Отправить',
+        networkError: 'Ошибка соединения. Попробуйте ещё раз.',
       };
     }
     if (language === 'en') {
       return {
         title: 'Church & Community',
-        subtitle: 'Announcements, calendar, rehearsals, prayer requests, and worship groups',
+        subtitle: 'Announcements, calendar, rehearsals, prayers, and groups',
         tabs: { feed: 'Feed', calendar: 'Calendar', rehearsals: 'Rehearsals', directory: 'Churches', pulse: 'My Church' },
         globalFeed: 'Worship Community',
         types: { all: 'All', announcement: 'Announcements', event: 'Events', prayer: 'Prayers' },
         newPost: 'Share Post / Prayer Request',
+        servicePlanner: 'Service Planner',
         prayBtn: 'Praying',
         going: 'Going',
         cant: "Can't go",
         join: 'Join',
         applied: 'Pending',
         joined: 'Member',
+        openFeed: 'Open Feed',
         createChurch: 'Create Church / Group',
         joinByCode: 'Join by Code',
         searchChurches: 'Search church or city...',
         loginNeeded: 'Sign in to post updates, RSVP to services & rehearsals, and join a group.',
         login: 'Sign In',
+        today: 'Today',
+        deleteConfirm: 'Delete this item?',
+        copied: 'Invite code copied',
+        copy: 'Copy',
+        noItemsOnDate: 'Nothing scheduled on this date — upcoming events & rehearsals below:',
+        emptyFeed: 'No posts yet. Be the first to share a prayer request or announcement.',
+        emptyCal: 'No events or rehearsals scheduled yet for this community.',
+        emptyReh: 'No rehearsals scheduled yet. Schedule a rehearsal and attach a setlist.',
+        emptyDir: 'No churches found. You can create your church or worship group now.',
+        membersLabel: 'members',
+        deleteLabel: 'Delete',
+        publishLabel: 'Publish',
+        closeLabel: 'Close',
+        saveLabel: 'Save',
+        createLabel: 'Create',
+        sendLabel: 'Send',
+        networkError: 'Network error. Please try again.',
       };
     }
     return {
       title: 'Եկեղեցի և Համայնք',
-      subtitle: 'Հայտարարություններ, օրացույց, փորձեր, աղոթքի խնդրանքներ և համայնքներ',
+      subtitle: 'Հայտարարություններ, օրացույց, փորձեր, աղոթքներ և համայնքներ',
       tabs: { feed: 'Հոսք', calendar: 'Օրացույց', rehearsals: 'Փորձեր', directory: 'Եկեղեցիներ', pulse: 'Իմ եկեղեցին' },
       globalFeed: 'Ընդհանուր համայնք',
       types: { all: 'Բոլորը', announcement: 'Հայտարարություններ', event: 'Միջոցառումներ', prayer: 'Աղոթքներ' },
       newPost: 'Գրառում կամ Աղոթքի խնդրանք',
+      servicePlanner: 'Ծառայության պլանավորում',
       prayBtn: 'Աղոթում եմ',
       going: 'Կգամ',
       cant: 'Չեմ կարող',
       join: 'Միանալ',
       applied: 'Սպասման մեջ է',
       joined: 'Անդամ եք',
+      openFeed: 'Բացել հոսքը',
       createChurch: 'Ստեղծել եկեղեցի կամ խումբ',
       joinByCode: 'Միանալ կոդով',
       searchChurches: 'Որոնել եկեղեցի կամ քաղաք...',
       loginNeeded: 'Մուտք գործեք՝ գրառում կատարելու, փորձերին արձագանքելու և խմբին միանալու համար։',
       login: 'Մուտք',
+      today: 'Այսօր',
+      deleteConfirm: 'Ջնջե՞լ այս գրառումը։',
+      copied: 'Կոդը պատճենվեց',
+      copy: 'Պատճենել',
+      noItemsOnDate: 'Ընտրված ամսաթվին գրանցում չկա — ստորև ցուցադրված են առաջիկա միջոցառումներն ու փորձերը․',
+      emptyFeed: 'Այստեղ դեռ գրառումներ չկան։ Եղեք առաջինը՝ կիսվելով աղոթքի խնդրանքով կամ հայտարարությամբ։',
+      emptyCal: 'Ընտրված օրվա կամ համայնքի համար միջոցառումներ և փորձեր դեռ չկան։',
+      emptyReh: 'Դեռ պլանավորված փորձեր չկան։ Պլանավորեք փորձ, կցեք երգացանկ և հավաքեք թիմի մասնակցությունը։',
+      emptyDir: 'Եկեղեցիներ չեն գտնվել։ Կարող եք ստեղծել Ձեր եկեղեցու էջը հիմա։',
+      membersLabel: 'անդամ',
+      deleteLabel: 'Ջնջել',
+      publishLabel: 'Հրապարակել',
+      closeLabel: 'Փակել',
+      saveLabel: 'Պահպանել',
+      createLabel: 'Ստեղծել',
+      sendLabel: 'Ուղարկել',
+      networkError: 'Կապի սխալ։ Խնդրում ենք փորձել կրկին։',
     };
   }, [language]);
 
@@ -239,6 +312,13 @@ export default function ChurchHub() {
   }, [loadMyChurch]);
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedChurchQuery(churchQuery.trim());
+    }, 260);
+    return () => clearTimeout(timer);
+  }, [churchQuery]);
+
+  useEffect(() => {
     if (activeTab === 'calendar') {
       let active = true;
       Promise.resolve().then(() => { if (active) loadCalendar(); });
@@ -252,10 +332,10 @@ export default function ChurchHub() {
     if (activeTab !== 'directory') return undefined;
     let active = true;
     Promise.resolve().then(() => {
-      if (active) loadChurches(churchQuery);
+      if (active) loadChurches(debouncedChurchQuery);
     });
     return () => { active = false; };
-  }, [activeTab, churchQuery, loadChurches, loadCalendar, loadRehearsals]);
+  }, [activeTab, debouncedChurchQuery, loadChurches, loadCalendar, loadRehearsals]);
 
   useEffect(() => {
     const handleNativeRefresh = (event) => {
@@ -265,11 +345,11 @@ export default function ChurchHub() {
       loadMyChurch();
       if (activeTab === 'calendar') loadCalendar();
       if (activeTab === 'rehearsals') loadRehearsals();
-      if (activeTab === 'directory') loadChurches(churchQuery);
+      if (activeTab === 'directory') loadChurches(debouncedChurchQuery);
     };
     window.addEventListener('wp-native-refresh', handleNativeRefresh);
     return () => window.removeEventListener('wp-native-refresh', handleNativeRefresh);
-  }, [activeTab, churchQuery, loadFeed, loadMyChurch, loadCalendar, loadRehearsals, loadChurches]);
+  }, [activeTab, debouncedChurchQuery, loadFeed, loadMyChurch, loadCalendar, loadRehearsals, loadChurches]);
 
   useEffect(() => {
     if (!showRehearsalModal || !user) return;
@@ -284,8 +364,25 @@ export default function ChurchHub() {
     [memberships],
   );
 
-  const primaryChurch = approvedChurches[0] || memberships[0] || null;
+  const primaryChurch = useMemo(() => {
+    if (selectedChurchId) {
+      const found = memberships.find((m) => Number(m.id) === Number(selectedChurchId));
+      if (found) return found;
+    }
+    return approvedChurches[0] || memberships[0] || null;
+  }, [memberships, approvedChurches, selectedChurchId]);
   const isLeader = primaryChurch && ['pastor', 'leader'].includes(primaryChurch.my_role);
+
+  const handleCopyInviteCode = async (code) => {
+    if (!code) return;
+    try {
+      await navigator.clipboard.writeText(code);
+      triggerHaptic('Success');
+      showToast(ui.copied);
+    } catch {
+      showToast(code);
+    }
+  };
 
   const handleCreatePost = async (e) => {
     e.preventDefault();
@@ -293,9 +390,13 @@ export default function ChurchHub() {
       navigate('/login?next=/church');
       return;
     }
-    if (postBody.trim().length < 3) return;
+    if (postBody.trim().length < 3 || submittingPost) return;
     setSubmittingPost(true);
     try {
+      const formattedEventDate =
+        postType === 'event' && postEventDate
+          ? `${postEventDate}${postEventTime ? ` ${postEventTime}` : ''}`
+          : '';
       const res = await fetch('/church_api.php?action=create_post', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -305,23 +406,30 @@ export default function ChurchHub() {
           type: postType,
           title: postTitle,
           body: postBody,
-          event_date: postEventDate,
+          event_date: formattedEventDate,
           location: postLocation,
           is_anonymous: postAnon,
         }),
       });
       const data = await res.json();
       if (data?.ok) {
+        triggerHaptic('Success');
         setPostTitle('');
         setPostBody('');
-        setPostEventDate('');
+        setPostEventDate(toIsoDate(new Date()));
+        setPostEventTime('11:00');
         setPostLocation('');
         setPostAnon(false);
         setShowComposer(false);
         loadFeed();
-        showToast('Հրապարակվեց');
+        if (postType === 'event') loadCalendar();
+        showToast(language === 'ru' ? 'Опубликовано' : language === 'en' ? 'Published' : 'Հրապարակվեց');
+      } else {
+        showToast(data?.error || ui.networkError);
       }
-    } catch { /* ignore network error */ }
+    } catch {
+      showToast(ui.networkError);
+    }
     setSubmittingPost(false);
   };
 
@@ -330,6 +438,7 @@ export default function ChurchHub() {
       navigate('/login?next=/church');
       return;
     }
+    triggerHaptic('Light');
     setPosts((prev) =>
       prev.map((p) => {
         if (p.id !== postId) return p;
@@ -360,6 +469,8 @@ export default function ChurchHub() {
   };
 
   const handleDeletePost = async (postId) => {
+    if (!window.confirm(ui.deleteConfirm)) return;
+    triggerHaptic('Medium');
     try {
       const res = await fetch('/church_api.php?action=delete_post', {
         method: 'POST',
@@ -370,8 +481,12 @@ export default function ChurchHub() {
       const data = await res.json();
       if (data?.ok) {
         setPosts((prev) => prev.filter((p) => p.id !== postId));
+      } else {
+        showToast(data?.error || ui.networkError);
       }
-    } catch { /* ignore network error */ }
+    } catch {
+      showToast(ui.networkError);
+    }
   };
 
   const handleJoinChurch = async (churchId, inviteCode = '') => {
@@ -379,6 +494,7 @@ export default function ChurchHub() {
       navigate('/login?next=/church');
       return;
     }
+    triggerHaptic('Medium');
     try {
       const res = await fetch('/church_api.php?action=join_church', {
         method: 'POST',
@@ -388,13 +504,20 @@ export default function ChurchHub() {
       });
       const data = await res.json();
       if (data?.ok) {
-        showToast(data.status === 'approved' ? 'Միացաք եկեղեցուն' : 'Հայտը ուղարկվեց');
+        triggerHaptic('Success');
+        showToast(
+          data.status === 'approved'
+            ? (language === 'ru' ? 'Вы присоединились' : language === 'en' ? 'Joined church' : 'Միացաք եկեղեցուն')
+            : (language === 'ru' ? 'Заявка отправлена' : language === 'en' ? 'Request sent' : 'Հայտը ուղարկվեց'),
+        );
         setInviteCodeInput('');
-        await Promise.all([loadChurches(churchQuery), loadMyChurch()]);
+        await Promise.all([loadChurches(debouncedChurchQuery), loadMyChurch()]);
       } else {
-        showToast(data?.error || 'Սխալ');
+        showToast(data?.error || ui.networkError);
       }
-    } catch { /* ignore network error */ }
+    } catch {
+      showToast(ui.networkError);
+    }
   };
 
   const handleCreateChurch = async (e) => {
@@ -403,6 +526,8 @@ export default function ChurchHub() {
       navigate('/login?next=/church');
       return;
     }
+    if (submittingChurch) return;
+    setSubmittingChurch(true);
     try {
       const res = await fetch('/church_api.php?action=create_church', {
         method: 'POST',
@@ -419,19 +544,26 @@ export default function ChurchHub() {
       });
       const data = await res.json();
       if (data?.ok) {
+        triggerHaptic('Success');
         const createdName = newChurchName;
         setShowCreateChurch(false);
         setNewChurchName('');
         setNewChurchCity('');
         setNewChurchService('');
         setNewChurchDesc('');
-        await Promise.all([loadMyChurch(), loadChurches(churchQuery)]);
+        await Promise.all([loadMyChurch(), loadChurches(debouncedChurchQuery)]);
         setFeedScope(data.church_id);
+        setSelectedChurchId(data.church_id);
         setActiveTab('pulse');
         setQrInviteTarget({ name: createdName, invite_code: data.invite_code });
         showToast(`Ստեղծվեց • Կոդ՝ ${data.invite_code}`);
+      } else {
+        showToast(data?.error || ui.networkError);
       }
-    } catch { /* ignore network error */ }
+    } catch {
+      showToast(ui.networkError);
+    }
+    setSubmittingChurch(false);
   };
 
   const handleRsvp = async (targetType, targetId, status) => {
@@ -439,6 +571,7 @@ export default function ChurchHub() {
       navigate('/login?next=/church');
       return;
     }
+    triggerHaptic('Light');
     try {
       const res = await fetch('/church_api.php?action=rsvp', {
         method: 'POST',
@@ -470,6 +603,8 @@ export default function ChurchHub() {
       navigate('/login?next=/church');
       return;
     }
+    if (submittingRehearsal) return;
+    setSubmittingRehearsal(true);
     const chosenSet = userSetlists.find((s) => Number(s.id) === Number(rehSetlistId));
     try {
       const res = await fetch('/church_api.php?action=create_rehearsal', {
@@ -490,18 +625,26 @@ export default function ChurchHub() {
       });
       const data = await res.json();
       if (data?.ok) {
+        triggerHaptic('Success');
         setShowRehearsalModal(false);
         setRehTitle('');
         setRehLocation('');
         setRehNotes('');
         loadRehearsals();
         loadCalendar();
-        showToast('Փորձը պլանավորվեց');
+        showToast(language === 'ru' ? 'Репетиция запланирована' : language === 'en' ? 'Rehearsal scheduled' : 'Փորձը պլանավորվեց');
+      } else {
+        showToast(data?.error || ui.networkError);
       }
-    } catch { /* ignore */ }
+    } catch {
+      showToast(ui.networkError);
+    }
+    setSubmittingRehearsal(false);
   };
 
   const handleDeleteRehearsal = async (id) => {
+    if (!window.confirm(ui.deleteConfirm)) return;
+    triggerHaptic('Medium');
     try {
       const res = await fetch('/church_api.php?action=delete_rehearsal', {
         method: 'POST',
@@ -512,12 +655,17 @@ export default function ChurchHub() {
       const data = await res.json();
       if (data?.ok) {
         setRehearsals((prev) => prev.filter((r) => r.id !== id));
+      } else {
+        showToast(data?.error || ui.networkError);
       }
-    } catch { /* ignore */ }
+    } catch {
+      showToast(ui.networkError);
+    }
   };
 
   const handleManageMember = async (targetUserId, decision, val = 'member') => {
     if (!primaryChurch) return;
+    triggerHaptic('Light');
     try {
       const payload =
         decision === 'ministry'
@@ -532,14 +680,19 @@ export default function ChurchHub() {
       const data = await res.json();
       if (data?.ok) {
         loadMyChurch();
-        showToast('Թարմացվեց');
+        showToast(language === 'ru' ? 'Обновлено' : language === 'en' ? 'Updated' : 'Թարմացվեց');
+      } else {
+        showToast(data?.error || ui.networkError);
       }
-    } catch { /* ignore network error */ }
+    } catch {
+      showToast(ui.networkError);
+    }
   };
 
   const handleSubmitFeedback = async (e) => {
     e.preventDefault();
-    if (fbText.trim().length < 3) return;
+    if (fbText.trim().length < 3 || submittingFeedback) return;
+    setSubmittingFeedback(true);
     try {
       const res = await fetch('/church_api.php?action=submit_feedback', {
         method: 'POST',
@@ -549,11 +702,17 @@ export default function ChurchHub() {
       });
       const data = await res.json();
       if (data?.ok) {
+        triggerHaptic('Success');
         setShowFeedbackModal(false);
         setFbText('');
-        showToast('Շնորհակալություն արձագանքի համար');
+        showToast(language === 'ru' ? 'Спасибо за отзыв' : language === 'en' ? 'Thank you for your feedback' : 'Շնորհակալություն արձագանքի համար');
+      } else {
+        showToast(data?.error || ui.networkError);
       }
-    } catch { /* ignore */ }
+    } catch {
+      showToast(ui.networkError);
+    }
+    setSubmittingFeedback(false);
   };
 
   const calendarCells = useMemo(() => {
@@ -600,29 +759,126 @@ export default function ChurchHub() {
     return { url, matrix: generateQrMatrix(url) };
   }, [qrInviteTarget]);
 
+  const tabItems = [
+    { id: 'feed', label: ui.tabs.feed, icon: '📰' },
+    { id: 'calendar', label: ui.tabs.calendar, icon: '📅' },
+    { id: 'rehearsals', label: ui.tabs.rehearsals, icon: '🎵' },
+    { id: 'directory', label: ui.tabs.directory, icon: '⛪' },
+    {
+      id: 'pulse',
+      label: ui.tabs.pulse,
+      icon: '✨',
+      badge: isLeader && pendingMembers.length > 0 ? pendingMembers.length : 0,
+    },
+  ];
+
+  const scopePillsBar = (
+    <div className="church-pill-row church-scope-row">
+      <button
+        type="button"
+        className={`church-pill ${feedScope === 0 ? 'active' : ''}`}
+        onClick={() => {
+          triggerHaptic('Selection');
+          setFeedScope(0);
+        }}
+      >
+        🌐 {ui.globalFeed}
+      </button>
+      {approvedChurches.map((ch) => (
+        <button
+          key={ch.id}
+          type="button"
+          className={`church-pill ${feedScope === Number(ch.id) ? 'active' : ''}`}
+          onClick={() => {
+            triggerHaptic('Selection');
+            setFeedScope(Number(ch.id));
+          }}
+        >
+          ⛪ {ch.name}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
-    <div className="church-page animate-fade-in">
+    <div className={`church-page animate-fade-in ${isAppMode ? 'church-app-v2' : ''}`}>
       <header className="church-hero-bar">
-        <div>
-          <h1>{ui.title}</h1>
-          <p>{ui.subtitle}</p>
+        <div className="church-hero-title-row">
+          {isAppMode && (
+            <button
+              type="button"
+              className="church-back-btn"
+              data-native-route-back="true"
+              onClick={() => {
+                triggerHaptic('Light');
+                navigate(-1);
+              }}
+              aria-label="Back"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="15 18 9 12 15 6" />
+              </svg>
+            </button>
+          )}
+          <div className="church-hero-text">
+            <h1>{ui.title}</h1>
+            <p>{ui.subtitle}</p>
+          </div>
         </div>
 
-        <SegmentedControl
-          className="wp-glisse-segmented-5"
-          aria-label="Church Hub Tabs"
-          items={['feed', 'calendar', 'rehearsals', 'directory', 'pulse'].map((tab) => ({
-            value: tab,
-            label: ui.tabs[tab],
-          }))}
-          value={activeTab}
-          onValueChange={(val) => {
-            if (val) setActiveTab(val);
-          }}
-        />
+        {isAppMode ? (
+          <nav className="church-app-tabs" aria-label="Church Hub Tabs" data-no-swipe="true">
+            {tabItems.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                className={`church-app-tab ${activeTab === tab.id ? 'is-active' : ''}`}
+                onClick={() => {
+                  triggerHaptic('Selection');
+                  setActiveTab(tab.id);
+                }}
+              >
+                <span className="church-app-tab-label">{tab.label}</span>
+                {tab.badge > 0 && <span className="church-app-tab-badge">{tab.badge}</span>}
+              </button>
+            ))}
+          </nav>
+        ) : (
+          <SegmentedControl
+            className="wp-glisse-segmented-5"
+            aria-label="Church Hub Tabs"
+            items={tabItems.map((tab) => ({
+              value: tab.id,
+              label: tab.label,
+            }))}
+            value={activeTab}
+            onValueChange={(val) => {
+              if (val) setActiveTab(val);
+            }}
+          />
+        )}
       </header>
 
       {feedback && <div className="church-toast">{feedback}</div>}
+
+      {joinParam && inviteCodeInput && (
+        <div className="church-invite-banner">
+          <span>
+            {language === 'ru'
+              ? `Приглашение по коду: ${inviteCodeInput}`
+              : language === 'en'
+              ? `Invite code ready: ${inviteCodeInput}`
+              : `Հրավերի կոդը պատրաստ է՝ ${inviteCodeInput}`}
+          </span>
+          <button
+            type="button"
+            className="church-amber-btn"
+            onClick={() => handleJoinChurch(0, inviteCodeInput)}
+          >
+            {ui.joinByCode}
+          </button>
+        </div>
+      )}
 
       {!user && (
         <div className="church-guest-banner">
@@ -636,25 +892,7 @@ export default function ChurchHub() {
       {activeTab === 'feed' && (
         <div className="church-feed-layout">
           <div className="church-feed-controls">
-            <div className="church-pill-row">
-              <button
-                type="button"
-                className={`church-pill ${feedScope === 0 ? 'active' : ''}`}
-                onClick={() => setFeedScope(0)}
-              >
-                🌐 {ui.globalFeed}
-              </button>
-              {approvedChurches.map((ch) => (
-                <button
-                  key={ch.id}
-                  type="button"
-                  className={`church-pill ${feedScope === Number(ch.id) ? 'active' : ''}`}
-                  onClick={() => setFeedScope(Number(ch.id))}
-                >
-                  ⛪ {ch.name}
-                </button>
-              ))}
-            </div>
+            {scopePillsBar}
 
             <div className="church-pill-row">
               {['all', 'announcement', 'event', 'prayer'].map((tKey) => (
@@ -662,7 +900,10 @@ export default function ChurchHub() {
                   key={tKey}
                   type="button"
                   className={`church-pill small ${typeFilter === tKey ? 'active' : ''}`}
-                  onClick={() => setTypeFilter(tKey)}
+                  onClick={() => {
+                    triggerHaptic('Selection');
+                    setTypeFilter(tKey);
+                  }}
                 >
                   {ui.types[tKey]}
                 </button>
@@ -674,12 +915,16 @@ export default function ChurchHub() {
             <button
               type="button"
               className="church-amber-btn"
-              onClick={() => (user ? setShowComposer((v) => !v) : navigate('/login?next=/church'))}
+              onClick={() => {
+                triggerHaptic('Light');
+                if (user) setShowComposer((v) => !v);
+                else navigate('/login?next=/church');
+              }}
             >
               + {ui.newPost}
             </button>
             <Link to="/service-planner" className="church-pill">
-              📅 Ծառայության պլանավորում
+              📅 {ui.servicePlanner}
             </Link>
           </div>
 
@@ -723,18 +968,25 @@ export default function ChurchHub() {
               />
 
               {postType === 'event' && (
-                <div className="church-two-col">
+                <div className="church-event-inputs">
+                  <div className="church-two-col">
+                    <input
+                      type="date"
+                      className="church-input"
+                      value={postEventDate}
+                      onChange={(e) => setPostEventDate(e.target.value)}
+                    />
+                    <input
+                      type="time"
+                      className="church-input"
+                      value={postEventTime}
+                      onChange={(e) => setPostEventTime(e.target.value)}
+                    />
+                  </div>
                   <input
                     type="text"
                     className="church-input"
-                    placeholder="Ամսաթիվ / Ժամ (օր. Կիրակի 11:00)"
-                    value={postEventDate}
-                    onChange={(e) => setPostEventDate(e.target.value)}
-                  />
-                  <input
-                    type="text"
-                    className="church-input"
-                    placeholder="Վայր"
+                    placeholder={language === 'ru' ? 'Место' : language === 'en' ? 'Location' : 'Վայր'}
                     value={postLocation}
                     onChange={(e) => setPostLocation(e.target.value)}
                   />
@@ -749,13 +1001,13 @@ export default function ChurchHub() {
                       checked={postAnon}
                       onChange={(e) => setPostAnon(e.target.checked)}
                     />
-                    <span>Անանուն</span>
+                    <span>{language === 'ru' ? 'Анонимно' : language === 'en' ? 'Anonymous' : 'Անանուն'}</span>
                   </label>
                 ) : (
                   <span />
                 )}
                 <button type="submit" className="church-amber-btn" disabled={submittingPost}>
-                  {submittingPost ? '...' : 'Հրապարակել'}
+                  {submittingPost ? '...' : ui.publishLabel}
                 </button>
               </div>
             </form>
@@ -766,7 +1018,7 @@ export default function ChurchHub() {
               <ChurchFeedSkeleton />
             ) : posts.length === 0 ? (
               <div className="church-card church-empty">
-                <p>Այստեղ դեռ գրառումներ չկան։ Եղեք առաջինը՝ կիսվելով աղոթքի խնդրանքով կամ հայտարարությամբ։</p>
+                <p>{ui.emptyFeed}</p>
               </div>
             ) : (
               posts.map((post) => (
@@ -837,6 +1089,9 @@ export default function ChurchHub() {
 
       {activeTab === 'calendar' && (
         <div className="church-feed-layout">
+          {approvedChurches.length > 0 && (
+            <div className="church-feed-controls">{scopePillsBar}</div>
+          )}
           <div className="church-card">
             <div className="church-cal-toolbar">
               <div className="church-pill-row">
@@ -844,6 +1099,7 @@ export default function ChurchHub() {
                   type="button"
                   className="church-pill"
                   onClick={() => {
+                    triggerHaptic('Selection');
                     const d = new Date(calCursor);
                     if (calMode === 'week') d.setDate(d.getDate() - 7);
                     else d.setMonth(d.getMonth() - 1);
@@ -852,7 +1108,7 @@ export default function ChurchHub() {
                 >
                   ‹
                 </button>
-                <strong style={{ minWidth: 130, textAlign: 'center' }}>
+                <strong className="church-cal-month-title">
                   {calCursor.toLocaleDateString(language === 'ru' ? 'ru-RU' : language === 'en' ? 'en-US' : 'hy-AM', {
                     month: 'long',
                     year: 'numeric',
@@ -862,6 +1118,7 @@ export default function ChurchHub() {
                   type="button"
                   className="church-pill"
                   onClick={() => {
+                    triggerHaptic('Selection');
                     const d = new Date(calCursor);
                     if (calMode === 'week') d.setDate(d.getDate() + 7);
                     else d.setMonth(d.getMonth() + 1);
@@ -869,6 +1126,18 @@ export default function ChurchHub() {
                   }}
                 >
                   ›
+                </button>
+                <button
+                  type="button"
+                  className="church-pill small"
+                  onClick={() => {
+                    triggerHaptic('Selection');
+                    const now = new Date();
+                    setCalCursor(now);
+                    setSelectedCalDate(toIsoDate(now));
+                  }}
+                >
+                  {ui.today}
                 </button>
               </div>
               <div className="church-pill-row">
@@ -938,13 +1207,13 @@ export default function ChurchHub() {
 
           <div className="church-posts-list">
             {exactDayCalendarItems.length === 0 && dayCalendarItems.length > 0 && (
-              <div className="church-card" style={{ padding: '12px 16px', fontSize: '0.84rem', color: 'var(--color-text-secondary)' }}>
-                📅 <strong>{selectedCalDate}</strong> ամսաթվին գրանցում չկա — ստորև ցուցադրված են առաջիկա միջոցառումներն ու փորձերը.
+              <div className="church-card church-cal-hint">
+                📅 <strong>{selectedCalDate}</strong> — {ui.noItemsOnDate}
               </div>
             )}
             {dayCalendarItems.length === 0 ? (
               <div className="church-card church-empty">
-                <p>Ընտրված օրվա կամ համայնքի համար միջոցառումներ և փորձեր դեռ չկան։</p>
+                <p>{ui.emptyCal}</p>
               </div>
             ) : (
               dayCalendarItems.map((item) => (
@@ -957,9 +1226,17 @@ export default function ChurchHub() {
                   </div>
                   <h3 className="church-post-title">{item.title}</h3>
                   {item.subtitle && <p className="church-post-body">{item.subtitle}</p>}
-                  {item.location && (
+                  {(item.location || item.setlist_title) && (
                     <div className="church-event-chips">
-                      <span>📍 {item.location}</span>
+                      {item.location && <span>📍 {item.location}</span>}
+                      {item.setlist_title && (
+                        <span
+                          style={{ cursor: item.setlist_id ? 'pointer' : 'default' }}
+                          onClick={() => item.setlist_id && navigate(`/setlists/${item.setlist_id}`)}
+                        >
+                          🎼 {item.setlist_title}
+                        </span>
+                      )}
                     </div>
                   )}
                   <div className="church-post-actions">
@@ -989,6 +1266,9 @@ export default function ChurchHub() {
 
       {activeTab === 'rehearsals' && (
         <div className="church-feed-layout">
+          {approvedChurches.length > 0 && (
+            <div className="church-feed-controls">{scopePillsBar}</div>
+          )}
           <div className="church-compose-bar">
             <button
               type="button"
@@ -1007,7 +1287,7 @@ export default function ChurchHub() {
               <ChurchFeedSkeleton />
             ) : rehearsals.length === 0 ? (
               <div className="church-card church-empty">
-                <p>Դեռ պլանավորված փորձեր չկան։ Պլանավորեք փորձ, կցեք երգացանկ և հավաքեք թիմի մասնակցությունը (RSVP)։</p>
+                <p>{ui.emptyReh}</p>
               </div>
             ) : (
               rehearsals.map((r) => (
@@ -1146,13 +1426,30 @@ export default function ChurchHub() {
 
       {activeTab === 'pulse' && (
         <div className="church-pulse-layout">
+          {memberships.length > 1 && (
+            <div className="church-pill-row church-scope-row">
+              {memberships.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={`church-pill ${primaryChurch && Number(primaryChurch.id) === Number(m.id) ? 'active' : ''}`}
+                  onClick={() => {
+                    triggerHaptic('Selection');
+                    setSelectedChurchId(Number(m.id));
+                  }}
+                >
+                  ⛪ {m.name} {m.my_status === 'pending' ? `(${ui.applied})` : ''}
+                </button>
+              ))}
+            </div>
+          )}
           {!primaryChurch ? (
             <div className="church-card church-empty">
-              <h3>Դեռ չեք միացել եկեղեցու</h3>
-              <p>Գտեք Ձեր եկեղեցին ցանկում կամ ստեղծեք նոր եկեղեցական համայնք։</p>
+              <h3>{language === 'ru' ? 'Вы ещё не присоединились к церкви' : language === 'en' ? 'Not in a church yet' : 'Դեռ չեք միացել եկեղեցու'}</h3>
+              <p>{language === 'ru' ? 'Найдите свою церковь в каталоге или создайте новую общину.' : language === 'en' ? 'Find your church in the directory or create a new community.' : 'Գտեք Ձեր եկեղեցին ցանկում կամ ստեղծեք նոր եկեղեցական համայնք։'}</p>
               <div className="church-compose-bar">
                 <button type="button" className="church-amber-btn" onClick={() => setActiveTab('directory')}>
-                  Բացել ցանկը
+                  {language === 'ru' ? 'Открыть каталог' : language === 'en' ? 'Open Directory' : 'Բացել ցանկը'}
                 </button>
               </div>
             </div>
@@ -1168,22 +1465,33 @@ export default function ChurchHub() {
                   </p>
                 </div>
                 {primaryChurch.invite_code && (
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                    <div className="church-invite-box">
-                      <small>Հրավերի կոդ</small>
+                  <div className="church-pulse-actions">
+                    <button
+                      type="button"
+                      className="church-invite-box"
+                      onClick={() => handleCopyInviteCode(primaryChurch.invite_code)}
+                      title={ui.copy}
+                    >
+                      <small>{language === 'ru' ? 'Код приглашения' : language === 'en' ? 'Invite code' : 'Հրավերի կոդ'} · {ui.copy}</small>
                       <strong>{primaryChurch.invite_code}</strong>
-                    </div>
+                    </button>
                     <button
                       type="button"
                       className="church-pill"
-                      onClick={() => setQrInviteTarget(primaryChurch)}
+                      onClick={() => {
+                        triggerHaptic('Light');
+                        setQrInviteTarget(primaryChurch);
+                      }}
                     >
                       QR Հրավեր
                     </button>
                     <button
                       type="button"
                       className="church-pill"
-                      onClick={() => setShowFeedbackModal(true)}
+                      onClick={() => {
+                        triggerHaptic('Light');
+                        setShowFeedbackModal(true);
+                      }}
                     >
                       Արձագանք
                     </button>
@@ -1197,7 +1505,13 @@ export default function ChurchHub() {
                   <div className="church-members-list">
                     {pendingMembers.map((m) => (
                       <div key={m.user_id} className="church-member-row">
-                        <span>{m.user_name}</span>
+                        <div
+                          className="church-member-identity"
+                          onClick={() => navigate(`/profile/${m.user_id}`)}
+                        >
+                          <span className="church-member-avatar">{getInitials(m.user_name)}</span>
+                          <span>{m.user_name}</span>
+                        </div>
                         <div className="church-member-btns">
                           <button
                             type="button"
@@ -1225,11 +1539,17 @@ export default function ChurchHub() {
                 <div className="church-members-list">
                   {members.map((m) => (
                     <div key={m.user_id} className="church-member-row">
-                      <div>
-                        <strong>{m.user_name}</strong>
-                        <small className="church-role-tag">
-                          {m.role}{m.ministry ? ` · ${m.ministry}` : ''}
-                        </small>
+                      <div
+                        className="church-member-identity"
+                        onClick={() => navigate(`/profile/${m.user_id}`)}
+                      >
+                        <span className="church-member-avatar">{getInitials(m.user_name)}</span>
+                        <div>
+                          <strong>{m.user_name}</strong>
+                          <small className="church-role-tag">
+                            {m.role}{m.ministry ? ` · ${m.ministry}` : ''}
+                          </small>
+                        </div>
                       </div>
                       {isLeader && (
                         <div className="church-member-selects">
@@ -1328,10 +1648,10 @@ export default function ChurchHub() {
             </label>
             <div className="church-modal-foot">
               <button type="button" className="church-pill" onClick={() => setShowCreateChurch(false)}>
-                Փակել
+                {ui.closeLabel}
               </button>
-              <button type="submit" className="church-amber-btn">
-                Ստեղծել
+              <button type="submit" className="church-amber-btn" disabled={submittingChurch}>
+                {submittingChurch ? '...' : ui.createLabel}
               </button>
             </div>
           </form>
@@ -1385,10 +1705,10 @@ export default function ChurchHub() {
             </label>
             <div className="church-modal-foot">
               <button type="button" className="church-pill" onClick={() => setShowRehearsalModal(false)}>
-                Փակել
+                {ui.closeLabel}
               </button>
-              <button type="submit" className="church-amber-btn">
-                Պահպանել
+              <button type="submit" className="church-amber-btn" disabled={submittingRehearsal}>
+                {submittingRehearsal ? '...' : ui.saveLabel}
               </button>
             </div>
           </form>
@@ -1444,10 +1764,10 @@ export default function ChurchHub() {
             />
             <div className="church-modal-foot">
               <button type="button" className="church-pill" onClick={() => setShowFeedbackModal(false)}>
-                Փակել
+                {ui.closeLabel}
               </button>
-              <button type="submit" className="church-amber-btn">
-                Ուղարկել
+              <button type="submit" className="church-amber-btn" disabled={submittingFeedback}>
+                {submittingFeedback ? '...' : ui.sendLabel}
               </button>
             </div>
           </form>

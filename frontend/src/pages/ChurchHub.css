@@ -801,3 +801,432 @@ body.is-native .church-page select:focus {
   box-shadow: 0 0 0 3px var(--native-accent-ring);
 }
 
+/* ==========================================================================
+   APP MODE v2 (iOS, Android & Standalone PWA) — 4-Way Theme System
+   Strictly scoped to `body.is-app .church-app-v2` & `body.is-app .church-modal-backdrop`
+   Desktop website (`body.website-theme`) remains 100% untouched.
+   ========================================================================== */
+
+body.is-app .church-app-v2,
+body.is-app .church-modal-backdrop {
+  --ch-surface: rgba(255, 255, 255, 0.045);
+  --ch-surface-2: rgba(255, 255, 255, 0.075);
+  --ch-modal-bg: #121726;
+  --ch-border: rgba(255, 255, 255, 0.1);
+  --ch-border-strong: rgba(255, 255, 255, 0.16);
+  --ch-text: #ffffff;
+  --ch-text-2: rgba(255, 255, 255, 0.66);
+  --ch-text-3: rgba(255, 255, 255, 0.48);
+  --ch-accent: #00d4ff;
+  --ch-accent-grad: linear-gradient(135deg, #00d4ff, #0284c7);
+  --ch-accent-on: #04131c;
+  --ch-accent-soft: rgba(0, 212, 255, 0.14);
+  --ch-accent-border: rgba(0, 212, 255, 0.38);
+  --ch-accent-glow: rgba(0, 212, 255, 0.28);
+  --ch-input-bg: rgba(255, 255, 255, 0.055);
+  --ch-shadow: 0 10px 26px rgba(0, 0, 0, 0.24);
+}
+
+body.is-app.light-mode .church-app-v2,
+body.is-app.light-mode .church-modal-backdrop {
+  --ch-surface: rgba(255, 255, 255, 0.96);
+  --ch-surface-2: rgba(15, 23, 42, 0.045);
+  --ch-modal-bg: #ffffff;
+  --ch-border: rgba(15, 23, 42, 0.09);
+  --ch-border-strong: rgba(15, 23, 42, 0.16);
+  --ch-text: #0f172a;
+  --ch-text-2: #475569;
+  --ch-text-3: #64748b;
+  --ch-accent: #0284c7;
+  --ch-accent-grad: linear-gradient(135deg, #0284c7, #0369a1);
+  --ch-accent-on: #ffffff;
+  --ch-accent-soft: rgba(2, 132, 199, 0.1);
+  --ch-accent-border: rgba(2, 132, 199, 0.3);
+  --ch-accent-glow: rgba(2, 132, 199, 0.22);
+  --ch-input-bg: rgba(15, 23, 42, 0.04);
+  --ch-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
+}
+
+body.is-app.editorial-theme .church-app-v2,
+body.is-app.editorial-theme .church-modal-backdrop {
+  --ch-surface: rgba(255, 248, 235, 0.045);
+  --ch-surface-2: rgba(255, 248, 235, 0.08);
+  --ch-modal-bg: #1c1d24;
+  --ch-border: rgba(255, 248, 235, 0.11);
+  --ch-border-strong: rgba(255, 248, 235, 0.18);
+  --ch-text: #f3f1eb;
+  --ch-text-2: #b8bac2;
+  --ch-text-3: #8d909b;
+  --ch-accent: #fbbf24;
+  --ch-accent-grad: linear-gradient(135deg, #fbbf24, #f59e0b);
+  --ch-accent-on: #1f1402;
+  --ch-accent-soft: rgba(251, 191, 36, 0.14);
+  --ch-accent-border: rgba(251, 191, 36, 0.38);
+  --ch-accent-glow: rgba(245, 158, 11, 0.28);
+  --ch-input-bg: rgba(255, 248, 235, 0.055);
+  --ch-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+}
+
+body.is-app.light-mode.editorial-theme .church-app-v2,
+body.is-app.light-mode.editorial-theme .church-modal-backdrop {
+  --ch-surface: rgba(255, 253, 249, 0.98);
+  --ch-surface-2: rgba(120, 82, 26, 0.05);
+  --ch-modal-bg: #fffdf9;
+  --ch-border: rgba(120, 82, 26, 0.13);
+  --ch-border-strong: rgba(120, 82, 26, 0.22);
+  --ch-text: #1c1917;
+  --ch-text-2: #57534e;
+  --ch-text-3: #78716c;
+  --ch-accent: #b45309;
+  --ch-accent-grad: linear-gradient(135deg, #d97706, #b45309);
+  --ch-accent-on: #ffffff;
+  --ch-accent-soft: rgba(180, 83, 9, 0.1);
+  --ch-accent-border: rgba(180, 83, 9, 0.28);
+  --ch-accent-glow: rgba(180, 83, 9, 0.2);
+  --ch-input-bg: rgba(120, 82, 26, 0.045);
+  --ch-shadow: 0 8px 22px rgba(120, 82, 26, 0.07);
+}
+
+body.is-app .church-app-v2 {
+  padding: calc(var(--sat, env(safe-area-inset-top, 0px)) + 10px) 14px calc(var(--bottom-nav-total-offset, 92px) + 48px) !important;
+  color: var(--ch-text);
+}
+
+body.is-app .church-app-v2 .church-hero-bar {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+body.is-app .church-app-v2 .church-hero-title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+body.is-app .church-app-v2 .church-back-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--ch-border-strong);
+  background: var(--ch-surface);
+  color: var(--ch-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  cursor: pointer;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: transform 0.15s ease;
+}
+
+body.is-app .church-app-v2 .church-back-btn:active {
+  transform: scale(0.92);
+}
+
+body.is-app .church-app-v2 .church-hero-text {
+  min-width: 0;
+  flex: 1;
+}
+
+body.is-app .church-app-v2 .church-hero-bar h1 {
+  font-size: 1.38rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: var(--ch-text);
+  margin: 0 0 2px;
+}
+
+body.is-app .church-app-v2 .church-hero-bar p {
+  font-size: 0.8rem;
+  color: var(--ch-text-2);
+  margin: 0;
+  line-height: 1.35;
+}
+
+/* Horizontally scrollable modern pill tab bar */
+body.is-app .church-app-v2 .church-app-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px;
+  border-radius: 16px;
+  background: var(--ch-surface);
+  border: 1px solid var(--ch-border);
+}
+
+body.is-app .church-app-v2 .church-app-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+body.is-app .church-app-v2 .church-app-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ch-text-2);
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+body.is-app .church-app-v2 .church-app-tab.is-active {
+  background: var(--ch-accent-grad);
+  color: var(--ch-accent-on);
+  box-shadow: 0 4px 14px var(--ch-accent-glow);
+}
+
+body.is-app .church-app-v2 .church-app-tab-badge {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 0.68rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Quick-join invite banner & toast */
+body.is-app .church-app-v2 .church-invite-banner,
+body.is-app .church-app-v2 .church-guest-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 13px 15px;
+  margin-bottom: 14px;
+  border-radius: 16px;
+  background: var(--ch-surface);
+  border: 1px solid var(--ch-accent-border);
+  color: var(--ch-text);
+  font-size: 0.85rem;
+}
+
+body.is-app .church-app-v2 .church-toast {
+  background: var(--ch-accent-soft);
+  border-color: var(--ch-accent-border);
+  color: var(--ch-accent);
+  border-radius: 14px;
+}
+
+/* Scope row horizontal scroll on mobile */
+body.is-app .church-app-v2 .church-scope-row {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 2px;
+}
+
+body.is-app .church-app-v2 .church-scope-row::-webkit-scrollbar {
+  display: none;
+}
+
+body.is-app .church-app-v2 .church-scope-row .church-pill {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+/* Cards, buttons, pills */
+body.is-app .church-app-v2 .church-card {
+  background: var(--ch-surface);
+  border: 1px solid var(--ch-border);
+  border-radius: 18px;
+  padding: 15px;
+  box-shadow: var(--ch-shadow);
+  color: var(--ch-text);
+}
+
+body.is-app .church-app-v2 .church-post {
+  border-left: 3px solid var(--ch-accent);
+}
+
+body.is-app .church-app-v2 .church-post.type-prayer {
+  border-left-color: #10b981;
+}
+
+body.is-app .church-app-v2 .church-post.type-event {
+  border-left-color: #38bdf8;
+}
+
+body.is-app .church-app-v2 .church-amber-btn,
+body.is-app .church-modal-backdrop .church-amber-btn {
+  background: var(--ch-accent-grad);
+  color: var(--ch-accent-on);
+  box-shadow: 0 6px 16px var(--ch-accent-glow);
+}
+
+body.is-app .church-app-v2 .church-pill,
+body.is-app .church-modal-backdrop .church-pill {
+  background: var(--ch-surface-2);
+  border: 1px solid var(--ch-border);
+  color: var(--ch-text);
+}
+
+body.is-app .church-app-v2 .church-pill.active,
+body.is-app .church-app-v2 .church-type-selector button.active,
+body.is-app .church-modal-backdrop .church-type-selector button.active {
+  background: var(--ch-accent-soft);
+  border-color: var(--ch-accent-border);
+  color: var(--ch-accent);
+}
+
+body.is-app .church-app-v2 .church-type-badge:not(.event):not(.prayer) {
+  background: var(--ch-accent-soft);
+  color: var(--ch-accent);
+}
+
+body.is-app .church-app-v2 .church-input,
+body.is-app .church-modal-backdrop .church-input,
+body.is-app .church-app-v2 .church-role-select {
+  background: var(--ch-input-bg);
+  border: 1px solid var(--ch-border-strong);
+  color: var(--ch-text);
+  border-radius: 12px;
+  box-sizing: border-box;
+}
+
+body.is-app .church-app-v2 .church-input:focus,
+body.is-app .church-modal-backdrop .church-input:focus {
+  border-color: var(--ch-accent);
+  box-shadow: 0 0 0 3px var(--ch-accent-soft);
+}
+
+.church-event-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.church-cal-month-title {
+  min-width: 120px;
+  text-align: center;
+  font-size: 0.95rem;
+}
+
+.church-cal-hint {
+  padding: 12px 15px !important;
+  font-size: 0.83rem;
+  color: var(--color-text-secondary);
+}
+
+/* Calendar overrides for 4-way theme */
+body.is-app .church-app-v2 .church-cal-cell {
+  background: var(--ch-surface-2);
+  border-color: var(--ch-border);
+  color: var(--ch-text);
+}
+
+body.is-app .church-app-v2 .church-cal-cell.is-today:not(.is-selected) {
+  border-color: var(--ch-accent);
+  background: var(--ch-accent-soft);
+  color: var(--ch-text);
+}
+
+body.is-app .church-app-v2 .church-cal-cell.is-selected {
+  background: var(--ch-accent-grad);
+  border-color: transparent;
+  color: var(--ch-accent-on);
+}
+
+body.is-app .church-app-v2 .church-cal-dot:not(.rehearsal) {
+  background: var(--ch-accent);
+}
+
+body.is-app .church-app-v2 .church-cal-cell.is-selected .church-cal-dot {
+  background: var(--ch-accent-on);
+}
+
+/* Pulse actions & member avatars */
+.church-pulse-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.church-invite-box {
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.15s ease;
+}
+
+.church-invite-box:active {
+  transform: scale(0.96);
+}
+
+body.is-app .church-app-v2 .church-invite-box {
+  background: var(--ch-accent-soft);
+  border-color: var(--ch-accent-border);
+  color: var(--ch-accent);
+}
+
+body.is-app .church-app-v2 .church-invite-box strong {
+  color: var(--ch-accent);
+}
+
+.church-member-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  cursor: pointer;
+}
+
+.church-member-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--ch-accent-soft, rgba(247, 181, 0, 0.16));
+  border: 1px solid var(--ch-accent-border, rgba(247, 181, 0, 0.35));
+  color: var(--ch-accent, #f7b500);
+  font-size: 0.78rem;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+body.is-app .church-app-v2 .church-member-row {
+  background: var(--ch-surface-2);
+  border-color: var(--ch-border);
+  border-radius: 13px;
+  flex-wrap: wrap;
+}
+
+/* Keyboard-safe native modals in app mode */
+body.is-app .church-modal-backdrop {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+body.is-app .church-modal-backdrop .church-modal {
+  background: var(--ch-modal-bg);
+  border: 1px solid var(--ch-border-strong);
+  border-radius: 22px;
+  color: var(--ch-text);
+  max-height: 86dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+}
+
