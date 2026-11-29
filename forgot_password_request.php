@@ -5,7 +5,21 @@ require_once __DIR__ . '/runtime_config.php';
 
 session_start();
 error_reporting(E_ALL);
-ini_set('display_errors', 1);
+ini_set('display_errors', '0');
+
+$acceptHeader = strtolower((string)($_SERVER['HTTP_ACCEPT'] ?? ''));
+$contentTypeHeader = strtolower((string)($_SERVER['CONTENT_TYPE'] ?? ''));
+$wantsJson = strpos($acceptHeader, 'application/json') !== false
+  || strpos($contentTypeHeader, 'application/json') !== false
+  || strtolower((string)($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'fetch';
+
+$jsonBody = [];
+if ($wantsJson && strpos($contentTypeHeader, 'application/json') !== false) {
+  $decoded = json_decode((string)file_get_contents('php://input'), true);
+  if (is_array($decoded)) {
+    $jsonBody = $decoded;
+  }
+}
 
 function safeNext($next): string {
   $next = $next ?: "/main.html";
@@ -13,13 +27,19 @@ function safeNext($next): string {
   return $next;
 }
 
-$next = safeNext($_POST['next'] ?? ($_GET['next'] ?? '/main.html'));
-$source = strtolower((string)($_POST['source'] ?? $_GET['source'] ?? ''));
-$email = trim($_POST['email'] ?? '');
+$next = safeNext($jsonBody['next'] ?? ($_POST['next'] ?? ($_GET['next'] ?? '/main.html')));
+$source = strtolower((string)($jsonBody['source'] ?? ($_POST['source'] ?? ($_GET['source'] ?? ''))));
+$email = trim((string)($jsonBody['email'] ?? ($_POST['email'] ?? '')));
 $emailNorm = strtolower($email);
 
 // ✅ միշտ նույն արդյունք (չբացահայտի՝ email կա՞, թե՞ չկա)
-function done(string $next, string $source = ''): void {
+function done(string $next, string $source = '', bool $wantsJson = false): void {
+  if ($wantsJson) {
+    header('Content-Type: application/json; charset=UTF-8');
+    header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+    echo json_encode(['ok' => true], JSON_UNESCAPED_UNICODE);
+    exit;
+  }
   $target = "/forgot_password_sent.php?next=" . urlencode($next);
   if ($source !== '') {
     $target .= "&source=" . urlencode($source);
@@ -29,13 +49,13 @@ function done(string $next, string $source = ''): void {
 }
 
 if($emailNorm === '' || !filter_var($emailNorm, FILTER_VALIDATE_EMAIL)){
-  done($next, $source);
+  done($next, $source, $wantsJson);
 }
 
 try{
   $conn = wp_runtime_open_pdo();
 }catch(Exception $e){
-  done($next, $source);
+  done($next, $source, $wantsJson);
 }
 
 // 1) գտնել user-ին
@@ -44,7 +64,7 @@ $st->execute([$emailNorm]);
 $user = $st->fetch(PDO::FETCH_ASSOC);
 
 if(!$user){
-  done($next, $source);
+  done($next, $source, $wantsJson);
 }
 
 // 2) token
@@ -68,11 +88,14 @@ $resetLink = $baseUrl . "/reset_password.php?token=" . urlencode($token) . "&nex
 $toName = (string)($user['name'] ?? '');
 $res = send_reset_email($emailNorm, $toName, $resetLink);
 
-// DEV փուլում կարող ես ժամանակավորապես տեսնել սխալը
 if(!$res["ok"]){
-  // ❗ Արտադրանքում սա մի ցուցադրիր (լոգ արա). հիմա թողնում ենք debug-ի համար
-  echo "MAIL ERROR: " . htmlspecialchars((string)$res["error"]);
-  exit;
+  error_log('[forgot_password_request] mail error: ' . (string)($res["error"] ?? 'unknown'));
+  if ($wantsJson) {
+    header('Content-Type: application/json; charset=UTF-8');
+    http_response_code(500);
+    echo json_encode(['ok' => false, 'error' => 'Նամակը ուղարկել չհաջողվեց։ Խնդրում ենք փորձել կրկին։'], JSON_UNESCAPED_UNICODE);
+    exit;
+  }
 }
 
-done($next, $source);
+done($next, $source, $wantsJson);

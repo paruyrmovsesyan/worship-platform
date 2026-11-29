@@ -1068,3 +1068,323 @@ body.is-native.light-mode .welcome-pill {
   border-color: var(--native-hairline-strong);
   color: var(--native-text);
 }
+
+
+/* ==========================================================================
+   AUTH 4-WAY DESIGN SYSTEM (Classic & Editorial / Dark & Light + OLED)
+   Strictly scoped to `body.is-app` (iOS, Android & PWA) — website untouched.
+   ========================================================================== */
+
+body.is-app .login-page-container {
+  --wpa-bg: #05050a;
+  --wpa-surface: rgba(20, 22, 34, 0.88);
+  --wpa-surface-2: rgba(255, 255, 255, 0.055);
+  --wpa-input-bg: rgba(15, 18, 30, 0.88);
+  --wpa-border: rgba(255, 255, 255, 0.1);
+  --wpa-border-strong: rgba(255, 255, 255, 0.16);
+  --wpa-text: #ffffff;
+  --wpa-text-2: #a5acc0;
+  --wpa-accent: #00d4ff;
+  --wpa-accent-text: #7ee8ff;
+  --wpa-accent-soft: rgba(0, 212, 255, 0.14);
+  --wpa-accent-border: rgba(0, 212, 255, 0.36);
+  --wpa-accent-ring: rgba(0, 212, 255, 0.2);
+  --wpa-accent-grad: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
+  --wpa-accent-on: #ffffff;
+  --wpa-accent-glow: rgba(14, 165, 233, 0.28);
+  --wpa-shadow: 0 18px 42px rgba(0, 0, 0, 0.34);
+
+  background:
+    radial-gradient(circle at 50% 0%, rgba(14, 165, 233, 0.16) 0%, transparent 46%),
+    radial-gradient(circle at 85% 28%, rgba(37, 99, 235, 0.12) 0%, transparent 42%),
+    var(--wpa-bg) !important;
+  color: var(--wpa-text);
+}
+
+body.is-app.oled-mode .login-page-container {
+  --wpa-bg: #000000;
+  --wpa-surface: rgba(14, 15, 21, 0.96);
+  --wpa-input-bg: rgba(12, 13, 18, 0.96);
+  background: #000000 !important;
+}
+
+body.is-app.light-mode .login-page-container {
+  --wpa-bg: #f4f7fb;
+  --wpa-surface: rgba(255, 255, 255, 0.96);
+  --wpa-surface-2: rgba(241, 245, 251, 0.92);
+  --wpa-input-bg: #ffffff;
+  --wpa-border: rgba(15, 23, 42, 0.1);
+  --wpa-border-strong: rgba(15, 23, 42, 0.18);
+  --wpa-text: #0f172a;
+  --wpa-text-2: #475569;
+  --wpa-accent: #0284c7;
+  --wpa-accent-text: #0369a1;
+  --wpa-accent-soft: rgba(2, 132, 199, 0.1);
+  --wpa-accent-border: rgba(2, 132, 199, 0.3);
+  --wpa-accent-ring: rgba(2, 132, 199, 0.16);
+  --wpa-accent-grad: linear-gradient(135deg, #2563eb 0%, #0284c7 100%);
+  --wpa-accent-on: #ffffff;
+  --wpa-accent-glow: rgba(2, 132, 199, 0.24);
+  --wpa-shadow: 0 14px 34px rgba(15, 23, 42, 0.08);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(2, 132, 199, 0.1) 0%, transparent 45%),
+    var(--wpa-bg) !important;
+}
+
+body.is-app.editorial-theme .login-page-container {
+  --wpa-bg: #141519;
+  --wpa-surface: rgba(30, 31, 37, 0.92);
+  --wpa-surface-2: rgba(255, 248, 235, 0.055);
+  --wpa-input-bg: rgba(24, 25, 31, 0.94);
+  --wpa-border: rgba(255, 248, 235, 0.1);
+  --wpa-border-strong: rgba(255, 248, 235, 0.18);
+  --wpa-text: #f3f1eb;
+  --wpa-text-2: #b8bac2;
+  --wpa-accent: #fbbf24;
+  --wpa-accent-text: #fcd34d;
+  --wpa-accent-soft: rgba(247, 181, 0, 0.14);
+  --wpa-accent-border: rgba(247, 181, 0, 0.38);
+  --wpa-accent-ring: rgba(247, 181, 0, 0.2);
+  --wpa-accent-grad: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+  --wpa-accent-on: #1f1402;
+  --wpa-accent-glow: rgba(245, 158, 11, 0.28);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(245, 158, 11, 0.14) 0%, transparent 46%),
+    var(--wpa-bg) !important;
+}
+
+body.is-app.oled-mode.editorial-theme .login-page-container {
+  --wpa-bg: #000000;
+  --wpa-surface: rgba(16, 15, 13, 0.96);
+  --wpa-input-bg: rgba(14, 13, 11, 0.96);
+  background: #000000 !important;
+}
+
+body.is-app.light-mode.editorial-theme .login-page-container {
+  --wpa-bg: #faf7f1;
+  --wpa-surface: rgba(255, 253, 249, 0.97);
+  --wpa-surface-2: rgba(244, 238, 228, 0.92);
+  --wpa-input-bg: #fffdf9;
+  --wpa-border: rgba(120, 82, 26, 0.14);
+  --wpa-border-strong: rgba(120, 82, 26, 0.24);
+  --wpa-text: #1c1917;
+  --wpa-text-2: #57534e;
+  --wpa-accent: #b45309;
+  --wpa-accent-text: #92400e;
+  --wpa-accent-soft: rgba(180, 83, 9, 0.1);
+  --wpa-accent-border: rgba(180, 83, 9, 0.28);
+  --wpa-accent-ring: rgba(180, 83, 9, 0.16);
+  --wpa-accent-grad: linear-gradient(135deg, #d97706 0%, #b45309 100%);
+  --wpa-accent-on: #ffffff;
+  --wpa-accent-glow: rgba(180, 83, 9, 0.22);
+  --wpa-shadow: 0 14px 34px rgba(92, 60, 14, 0.08);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(217, 119, 6, 0.1) 0%, transparent 45%),
+    var(--wpa-bg) !important;
+}
+
+body.is-app .login-page-container .login-form-section {
+  background: transparent !important;
+  padding-inline: 20px;
+}
+
+body.is-app .login-page-container.is-login-form .login-form-container {
+  background: var(--wpa-surface);
+  border: 1px solid var(--wpa-border);
+  border-radius: 24px;
+  padding: 24px 20px 26px;
+  box-shadow: var(--wpa-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+body.is-app .login-page-container .prelogin-topbar {
+  background: color-mix(in srgb, var(--wpa-bg) 78%, transparent);
+  border-bottom-color: var(--wpa-border);
+}
+
+body.is-app .login-page-container .prelogin-brand {
+  color: var(--wpa-text);
+}
+
+body.is-app .login-page-container .qs-btn {
+  background: var(--wpa-surface-2);
+  border-color: var(--wpa-border);
+  color: var(--wpa-text);
+}
+
+/* Welcome screen */
+body.is-app .login-page-container .welcome-badge-tag {
+  background: var(--wpa-accent-soft);
+  border-color: var(--wpa-accent-border);
+  color: var(--wpa-accent-text);
+}
+
+body.is-app .login-page-container .welcome-heading {
+  color: var(--wpa-text);
+  background: none;
+  -webkit-text-fill-color: currentColor;
+}
+
+body.is-app .login-page-container .welcome-sub {
+  color: var(--wpa-text-2);
+}
+
+body.is-app .login-page-container .welcome-pill {
+  background: var(--wpa-surface);
+  border-color: var(--wpa-border);
+  color: var(--wpa-text-2);
+}
+
+body.is-app .login-page-container .welcome-pill svg {
+  color: var(--wpa-accent);
+}
+
+body.is-app .login-page-container .btn-welcome-primary,
+body.is-app .login-page-container .login-btn-primary,
+body.is-app .login-page-container .biometric-confirm-button {
+  background: var(--wpa-accent-grad) !important;
+  color: var(--wpa-accent-on) !important;
+  border: none !important;
+  border-radius: 15px;
+  min-height: 50px;
+  box-shadow: 0 8px 22px var(--wpa-accent-glow) !important;
+}
+
+body.is-app .login-page-container .btn-welcome-secondary,
+body.is-app .login-page-container .login-social-btn,
+body.is-app .login-page-container .biometric-password-button {
+  background: var(--wpa-surface-2);
+  border: 1px solid var(--wpa-border-strong);
+  color: var(--wpa-text);
+  border-radius: 15px;
+}
+
+body.is-app .login-page-container .btn-welcome-biometric,
+body.is-app .login-page-container .login-btn-biometric {
+  background: var(--wpa-accent-soft);
+  border: 1px solid var(--wpa-accent-border);
+  color: var(--wpa-accent-text);
+  border-radius: 15px;
+}
+
+body.is-app .login-page-container .btn-welcome-ghost {
+  color: var(--wpa-text-2);
+}
+
+body.is-app .login-page-container .btn-welcome-ghost:hover,
+body.is-app .login-page-container .btn-welcome-ghost:active {
+  color: var(--wpa-accent-text);
+}
+
+/* Form header, back link, inputs, checkbox, links */
+body.is-app .login-page-container .login-back-link {
+  background: var(--wpa-accent-soft);
+  border: 1px solid var(--wpa-accent-border);
+  color: var(--wpa-accent-text);
+  border-radius: 12px;
+}
+
+body.is-app .login-page-container .login-form-header h2 {
+  font-size: 1.6rem;
+  color: var(--wpa-text);
+}
+
+body.is-app .login-page-container .login-form-header p,
+body.is-app .login-page-container .login-chk-text,
+body.is-app .login-page-container .login-social-sep,
+body.is-app .login-page-container .login-social-note,
+body.is-app .login-page-container .login-footer-link {
+  color: var(--wpa-text-2);
+}
+
+body.is-app .login-page-container .login-input-group input {
+  background: var(--wpa-input-bg);
+  border: 1px solid var(--wpa-border-strong);
+  color: var(--wpa-text);
+  border-radius: 15px;
+  padding-right: 46px;
+}
+
+body.is-app .login-page-container .login-input-group input:focus {
+  background: var(--wpa-input-bg);
+  border-color: var(--wpa-accent);
+  box-shadow: 0 0 0 3.5px var(--wpa-accent-ring);
+}
+
+body.is-app .login-page-container .login-input-group label {
+  color: var(--wpa-text-2);
+}
+
+body.is-app .login-page-container .login-input-group input:focus ~ label,
+body.is-app .login-page-container .login-input-group input:not(:placeholder-shown) ~ label {
+  color: var(--wpa-accent-text);
+}
+
+body.is-app .login-page-container .login-chk-box {
+  border-color: var(--wpa-border-strong);
+  background: var(--wpa-input-bg);
+}
+
+body.is-app .login-page-container .login-chk input:checked + .login-chk-box {
+  background: var(--wpa-accent);
+  border-color: var(--wpa-accent);
+  box-shadow: 0 0 12px var(--wpa-accent-glow);
+}
+
+body.is-app .login-page-container .login-chk input:checked + .login-chk-box::after {
+  border-color: var(--wpa-accent-on);
+}
+
+body.is-app .login-page-container .login-text-link,
+body.is-app .login-page-container .login-footer-link a {
+  color: var(--wpa-accent-text);
+}
+
+body.is-app .login-page-container .login-social-sep::before,
+body.is-app .login-page-container .login-social-sep::after {
+  background: var(--wpa-border);
+}
+
+/* Biometric confirmation polish */
+body.is-app .login-page-container .biometric-face-orb,
+body.is-app .login-page-container .biometric-profile-avatar {
+  background: var(--wpa-accent-soft);
+  border-color: var(--wpa-accent-border);
+  color: var(--wpa-accent);
+}
+
+body.is-app .login-page-container .biometric-confirm-eyebrow {
+  color: var(--wpa-accent-text);
+}
+
+body.is-app .login-page-container .biometric-account-card {
+  background: var(--wpa-surface-2);
+  border-color: var(--wpa-border);
+  color: var(--wpa-text);
+}
+
+/* Password visibility toggle */
+.auth-password-toggle {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--wpa-text-2, #a5acc0);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: color 0.15s ease, background-color 0.15s ease;
+}
+
+.auth-password-toggle:active {
+  background: var(--wpa-accent-soft, rgba(255, 255, 255, 0.08));
+  color: var(--wpa-accent-text, #ffffff);
+}

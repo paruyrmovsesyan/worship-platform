@@ -27,6 +27,7 @@ const Setlists = lazyWithRetry(() => import('./pages/Setlists'), 'Setlists');
 const SetlistEditor = lazyWithRetry(() => import('./pages/SetlistEditor'), 'SetlistEditor');
 const Favorites = lazyWithRetry(() => import('./pages/Favorites'), 'Favorites');
 const Login = lazyWithRetry(() => import('./pages/Login'), 'Login');
+const ForgotPassword = lazyWithRetry(() => import('./pages/ForgotPassword'), 'ForgotPassword');
 const SetlistLive = lazyWithRetry(() => import('./pages/SetlistLive'), 'SetlistLive');
 const SetlistPublicWeb = lazyWithRetry(() => import('./pages/SetlistPublicWeb'), 'SetlistPublicWeb');
 const Register = lazyWithRetry(() => import('./pages/Register'), 'Register');
@@ -984,6 +985,7 @@ function App() {
               <Route path="/" element={<Home />} />
               <Route path="/login" element={<Login />} />
               <Route path="/register" element={<Register />} />
+              <Route path="/forgot-password" element={<ForgotPassword />} />
               <Route path="/songs" element={<Songs />} />
               <Route path="/transpose" element={<TransposeTool />} />
               <Route path="/install" element={<InstallApp />} />
