@@ -11,6 +11,7 @@ import {
   transposeRoot,
 } from '../utils/chordTransposer';
 import SmartMetronome from '../components/SmartMetronome';
+import DualSongView from '../components/DualSongView';
 import { SegmentedControl } from 'glisse';
 import { getLocalizedTitle } from '../utils/titleParser';
 import { normalizeSavedSongSort, sortSavedSongs } from '../utils/savedSongs';
@@ -2109,11 +2110,20 @@ export default function SongView() {
           )
         ) : effectiveViewMode === 'both' ? (
           hasChords && hasLyrics ? (
-            <>
-              <pre className="chords-block" style={{ '--song-chord-color': chordColor || '#ffffff' }} dangerouslySetInnerHTML={{ __html: currentChords }} />
-              <div className="sv-divider"></div>
-              <pre className="lyrics-block" dangerouslySetInnerHTML={{ __html: renderLyricsWithStageNotes(currentLyrics) }} />
-            </>
+            isPWA ? (
+              <DualSongView
+                currentChords={currentChords}
+                currentLyrics={currentLyrics}
+                chordColor={chordColor}
+                language={language}
+              />
+            ) : (
+              <>
+                <pre className="chords-block" style={{ '--song-chord-color': chordColor || '#ffffff' }} dangerouslySetInnerHTML={{ __html: currentChords }} />
+                <div className="sv-divider"></div>
+                <pre className="lyrics-block" dangerouslySetInnerHTML={{ __html: renderLyricsWithStageNotes(currentLyrics) }} />
+              </>
+            )
           ) : hasChords ? (
             <>
               <pre className="chords-block" style={{ '--song-chord-color': chordColor || '#ffffff' }} dangerouslySetInnerHTML={{ __html: currentChords }} />

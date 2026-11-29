@@ -1,0 +1,398 @@
+/* ==========================================================================
+   DUAL SONG VIEW — 4 ADAPTIVE LAYOUTS FOR SIMULTANEOUS CHORDS + LYRICS
+   App Mode only (`body.is-app`) with 4-way theme harmony (Classic & Editorial)
+   ========================================================================== */
+
+body.is-app .dual-song-view {
+  --dv-surface: rgba(255, 255, 255, 0.045);
+  --dv-surface-elevated: rgba(20, 24, 38, 0.92);
+  --dv-border: rgba(255, 255, 255, 0.1);
+  --dv-text: #ffffff;
+  --dv-text-2: rgba(255, 255, 255, 0.64);
+  --dv-accent: #00d4ff;
+  --dv-accent-soft: rgba(0, 212, 255, 0.14);
+  --dv-accent-border: rgba(0, 212, 255, 0.38);
+
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+body.is-app.light-mode .dual-song-view {
+  --dv-surface: rgba(255, 255, 255, 0.94);
+  --dv-surface-elevated: rgba(255, 255, 255, 0.96);
+  --dv-border: rgba(15, 23, 42, 0.1);
+  --dv-text: #0f172a;
+  --dv-text-2: #475569;
+  --dv-accent: #0284c7;
+  --dv-accent-soft: rgba(2, 132, 199, 0.1);
+  --dv-accent-border: rgba(2, 132, 199, 0.3);
+}
+
+body.is-app.editorial-theme .dual-song-view {
+  --dv-surface: rgba(255, 248, 235, 0.045);
+  --dv-surface-elevated: rgba(30, 31, 38, 0.94);
+  --dv-border: rgba(255, 248, 235, 0.11);
+  --dv-text: #f3f1eb;
+  --dv-text-2: #b8bac2;
+  --dv-accent: #fbbf24;
+  --dv-accent-soft: rgba(247, 181, 0, 0.14);
+  --dv-accent-border: rgba(247, 181, 0, 0.38);
+}
+
+body.is-app.light-mode.editorial-theme .dual-song-view {
+  --dv-surface: rgba(255, 253, 249, 0.96);
+  --dv-surface-elevated: rgba(255, 253, 249, 0.98);
+  --dv-border: rgba(120, 82, 26, 0.14);
+  --dv-text: #1c1917;
+  --dv-text-2: #57534e;
+  --dv-accent: #b45309;
+  --dv-accent-soft: rgba(180, 83, 9, 0.1);
+  --dv-accent-border: rgba(180, 83, 9, 0.28);
+}
+
+/* ── Compact Mode Switcher Bar ── */
+body.is-app .dual-mode-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 2px 0 4px;
+}
+
+body.is-app .dual-mode-toolbar::-webkit-scrollbar {
+  display: none;
+}
+
+body.is-app .dual-mode-chip {
+  flex-shrink: 0;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--dv-border);
+  background: var(--dv-surface);
+  color: var(--dv-text-2);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+body.is-app .dual-mode-chip:active {
+  transform: scale(0.95);
+}
+
+body.is-app .dual-mode-chip.is-active {
+  background: var(--dv-accent-soft);
+  border-color: var(--dv-accent-border);
+  color: var(--dv-accent);
+}
+
+body.is-app .dual-mode-chip.is-auto-target {
+  border-color: color-mix(in srgb, var(--dv-accent) 30%, transparent);
+  color: var(--dv-text);
+}
+
+/* ── MODE 1: Section-by-Section Cards ── */
+body.is-app .dual-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+body.is-app .dual-sec-card {
+  background: var(--dv-surface);
+  border: 1px solid var(--dv-border);
+  border-radius: 18px;
+  padding: 13px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+}
+
+body.is-app .dual-sec-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--dv-border);
+}
+
+body.is-app .dual-sec-badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  background: color-mix(in srgb, var(--sec-accent, var(--dv-accent)) 18%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sec-accent, var(--dv-accent)) 42%, transparent);
+  color: var(--dv-text);
+}
+
+body.is-app .dual-sec-badge.is-compact {
+  font-size: 0.66rem;
+  padding: 2px 7px;
+  flex-shrink: 0;
+}
+
+body.is-app .dual-sec-chords {
+  font-size: 0.94em;
+  line-height: 1.55 !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+}
+
+body.is-app .dual-sec-lyrics {
+  line-height: 1.75 !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+}
+
+/* ── MODE 2: Sticky Split View ── */
+body.is-app .dual-split-wrap {
+  display: flex;
+  flex-direction: column;
+  height: calc(100svh - 260px);
+  min-height: 360px;
+  max-height: 760px;
+  border-radius: 18px;
+  border: 1px solid var(--dv-border);
+  background: var(--dv-surface);
+  overflow: hidden;
+}
+
+body.is-app .dual-split-top {
+  display: flex;
+  flex-direction: column;
+  min-height: 44px;
+  flex-shrink: 0;
+  background: var(--dv-surface-elevated);
+  overflow: hidden;
+  transition: height 0.14s ease;
+}
+
+body.is-app .dual-split-bottom {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+body.is-app .dual-pane-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 13px;
+  border-bottom: 1px solid var(--dv-border);
+  flex-shrink: 0;
+}
+
+body.is-app .dual-pane-title {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--dv-accent);
+}
+
+body.is-app .dual-pane-toggle {
+  border: 1px solid var(--dv-accent-border);
+  background: var(--dv-accent-soft);
+  color: var(--dv-accent);
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+body.is-app .dual-split-scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 13px 16px;
+}
+
+body.is-app .dual-split-handle {
+  height: 18px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ns-resize;
+  touch-action: none;
+  background: color-mix(in srgb, var(--dv-accent) 10%, transparent);
+  border-block: 1px solid var(--dv-border);
+}
+
+body.is-app .dual-split-grip {
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--dv-accent);
+  opacity: 0.65;
+}
+
+/* ── MODE 3: 2-Column Side-by-Side View ── */
+body.is-app .dual-columns-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 10px;
+  height: calc(100svh - 250px);
+  min-height: 320px;
+  max-height: 780px;
+}
+
+@media (max-width: 440px) {
+  body.is-app .dual-columns-grid {
+    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
+    gap: 8px;
+  }
+}
+
+body.is-app .dual-col-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: 16px;
+  border: 1px solid var(--dv-border);
+  background: var(--dv-surface);
+  overflow: hidden;
+}
+
+body.is-app .dual-col-chords {
+  background: var(--dv-surface-elevated);
+}
+
+body.is-app .dual-col-scroll {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 11px 18px;
+}
+
+body.is-app .dual-col-chords .chords-block {
+  font-size: 0.9em;
+  line-height: 1.65 !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+}
+
+/* ── MODE 4: Floating Current-Section Chord Bar ── */
+body.is-app .dual-floating-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: relative;
+}
+
+body.is-app .dual-floating-bar {
+  position: sticky;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  z-index: 25;
+  border-radius: 18px;
+  background: var(--dv-surface-elevated);
+  border: 1px solid var(--dv-accent-border);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(20px) saturate(170%);
+  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  overflow: hidden;
+}
+
+body.is-app .dual-floating-bar-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 13px;
+  background: transparent;
+  border: none;
+  color: var(--dv-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+body.is-app .dual-floating-bar-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+
+body.is-app .dual-floating-inline-chords {
+  font-size: 0.88em !important;
+  line-height: 1.35 !important;
+  white-space: nowrap !important;
+  overflow-x: auto !important;
+  scrollbar-width: none;
+  margin: 0 !important;
+}
+
+body.is-app .dual-floating-inline-chords::-webkit-scrollbar {
+  display: none;
+}
+
+body.is-app .dual-floating-expand-title {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--dv-accent);
+}
+
+body.is-app .dual-floating-chevron {
+  font-size: 0.9rem;
+  color: var(--dv-accent);
+  flex-shrink: 0;
+}
+
+body.is-app .dual-floating-drawer {
+  max-height: 44svh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 10px 14px 14px;
+  border-top: 1px solid var(--dv-border);
+}
+
+body.is-app .dual-floating-lyrics-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+body.is-app .dual-floating-sec {
+  padding: 10px 12px;
+  border-radius: 15px;
+  border: 1px solid transparent;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+body.is-app .dual-floating-sec.is-current {
+  background: var(--dv-surface);
+  border-color: var(--dv-border);
+}
+
+body.is-app .dual-floating-sec-label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sec-accent, var(--dv-accent));
+  margin-bottom: 4px;
+}
+
+body.is-app .dual-floating-only-chords {
+  font-size: 0.92em;
+  line-height: 1.55 !important;
+}
