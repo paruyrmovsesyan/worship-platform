@@ -3,16 +3,19 @@
    App Mode only (`body.is-app`) with 4-way theme harmony (Classic & Editorial)
    ========================================================================== */
 
-body.is-app .dual-song-view {
+body.is-app .dual-song-view,
+body.is-app .dual-floating-bar {
   --dv-surface: rgba(255, 255, 255, 0.045);
-  --dv-surface-elevated: rgba(20, 24, 38, 0.92);
+  --dv-surface-elevated: rgba(16, 20, 34, 0.94);
   --dv-border: rgba(255, 255, 255, 0.1);
   --dv-text: #ffffff;
   --dv-text-2: rgba(255, 255, 255, 0.64);
   --dv-accent: #00d4ff;
   --dv-accent-soft: rgba(0, 212, 255, 0.14);
   --dv-accent-border: rgba(0, 212, 255, 0.38);
+}
 
+body.is-app .dual-song-view {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -20,7 +23,8 @@ body.is-app .dual-song-view {
   box-sizing: border-box;
 }
 
-body.is-app.light-mode .dual-song-view {
+body.is-app.light-mode .dual-song-view,
+body.is-app.light-mode .dual-floating-bar {
   --dv-surface: rgba(255, 255, 255, 0.94);
   --dv-surface-elevated: rgba(255, 255, 255, 0.96);
   --dv-border: rgba(15, 23, 42, 0.1);
@@ -31,9 +35,10 @@ body.is-app.light-mode .dual-song-view {
   --dv-accent-border: rgba(2, 132, 199, 0.3);
 }
 
-body.is-app.editorial-theme .dual-song-view {
+body.is-app.editorial-theme .dual-song-view,
+body.is-app.editorial-theme .dual-floating-bar {
   --dv-surface: rgba(255, 248, 235, 0.045);
-  --dv-surface-elevated: rgba(30, 31, 38, 0.94);
+  --dv-surface-elevated: rgba(28, 29, 36, 0.95);
   --dv-border: rgba(255, 248, 235, 0.11);
   --dv-text: #f3f1eb;
   --dv-text-2: #b8bac2;
@@ -42,7 +47,8 @@ body.is-app.editorial-theme .dual-song-view {
   --dv-accent-border: rgba(247, 181, 0, 0.38);
 }
 
-body.is-app.light-mode.editorial-theme .dual-song-view {
+body.is-app.light-mode.editorial-theme .dual-song-view,
+body.is-app.light-mode.editorial-theme .dual-floating-bar {
   --dv-surface: rgba(255, 253, 249, 0.96);
   --dv-surface-elevated: rgba(255, 253, 249, 0.98);
   --dv-border: rgba(120, 82, 26, 0.14);
@@ -297,17 +303,45 @@ body.is-app .dual-floating-wrap {
   position: relative;
 }
 
+body.is-app .dual-floating-anchor {
+  height: 0;
+  width: 100%;
+  pointer-events: none;
+}
+
+body.is-app .dual-floating-spacer {
+  width: 100%;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
 body.is-app .dual-floating-bar {
-  position: sticky;
-  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  position: relative;
   z-index: 25;
   border-radius: 18px;
   background: var(--dv-surface-elevated);
   border: 1px solid var(--dv-accent-border);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  backdrop-filter: blur(20px) saturate(170%);
-  -webkit-backdrop-filter: blur(20px) saturate(170%);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(22px) saturate(175%);
+  -webkit-backdrop-filter: blur(22px) saturate(175%);
   overflow: hidden;
+  box-sizing: border-box;
+  color: var(--dv-text);
+}
+
+body.is-app .dual-floating-bar.is-pinned {
+  position: fixed;
+  top: calc(var(--sat, env(safe-area-inset-top, 0px)) + 8px);
+  left: 12px;
+  right: 12px;
+  max-width: 720px;
+  margin: 0 auto;
+  z-index: 960;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+body.is-app.sv-modal-open .dual-floating-bar.is-pinned {
+  display: none !important;
 }
 
 body.is-app .dual-floating-bar-trigger {
@@ -316,12 +350,13 @@ body.is-app .dual-floating-bar-trigger {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 13px;
+  padding: 9px 12px 7px;
   background: transparent;
   border: none;
   color: var(--dv-text);
   text-align: left;
   cursor: pointer;
+  box-sizing: border-box;
 }
 
 body.is-app .dual-floating-bar-meta {
@@ -332,37 +367,69 @@ body.is-app .dual-floating-bar-meta {
   flex: 1;
 }
 
-body.is-app .dual-floating-inline-chords {
-  font-size: 0.88em !important;
-  line-height: 1.35 !important;
-  white-space: nowrap !important;
-  overflow-x: auto !important;
-  scrollbar-width: none;
-  margin: 0 !important;
-}
-
-body.is-app .dual-floating-inline-chords::-webkit-scrollbar {
-  display: none;
-}
-
-body.is-app .dual-floating-expand-title {
-  font-size: 0.84rem;
+body.is-app .dual-floating-counter {
+  font-size: 0.72rem;
   font-weight: 700;
+  color: var(--dv-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+body.is-app .dual-floating-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--dv-accent-soft);
+  border: 1px solid var(--dv-accent-border);
   color: var(--dv-accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 body.is-app .dual-floating-chevron {
-  font-size: 0.9rem;
+  font-size: 0.85rem;
+  line-height: 1;
   color: var(--dv-accent);
   flex-shrink: 0;
 }
 
+body.is-app .dual-floating-chords-preview {
+  padding: 2px 13px 10px;
+  border-top: 1px solid var(--dv-border);
+  max-height: 86px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+body.is-app .dual-floating-inline-chords {
+  font-size: 14px !important;
+  line-height: 1.48 !important;
+  white-space: pre-wrap !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+  margin: 0 !important;
+  padding: 4px 0 0 !important;
+  width: 100% !important;
+}
+
 body.is-app .dual-floating-drawer {
-  max-height: 44svh;
+  max-height: 46svh;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   padding: 10px 14px 14px;
   border-top: 1px solid var(--dv-border);
+}
+
+body.is-app .dual-floating-drawer .chords-block {
+  font-size: 14.5px !important;
+  line-height: 1.55 !important;
+  white-space: pre-wrap !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+  margin: 0 !important;
 }
 
 body.is-app .dual-floating-lyrics-list {

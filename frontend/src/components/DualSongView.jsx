@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { renderLyricsWithStageNotes } from '../utils/chordTransposer';
 import { buildPairedSections, detectAdaptiveDualMode } from '../utils/songBothLayout';
 import { triggerHaptic } from '../utils/nativeFeatures';
@@ -80,6 +81,8 @@ export default function DualSongView({
   const [splitCollapsed, setSplitCollapsed] = useState(false);
   const [floatingExpanded, setFloatingExpanded] = useState(false);
   const [activeFloatingIdx, setActiveFloatingIdx] = useState(0);
+  const [isFloatingPinned, setIsFloatingPinned] = useState(false);
+  const [floatingBarHeight, setFloatingBarHeight] = useState(88);
 
   const splitWrapRef = useRef(null);
   const dragStateRef = useRef(null);
@@ -87,6 +90,8 @@ export default function DualSongView({
   const colRightRef = useRef(null);
   const syncingScrollRef = useRef(null);
   const floatingSectionRefs = useRef([]);
+  const floatingAnchorRef = useRef(null);
+  const floatingBarRef = useRef(null);
 
   useEffect(() => {
     const updateViewport = () => {
@@ -184,36 +189,90 @@ export default function DualSongView({
     });
   }, []);
 
-  // Mode 4 (#4 Floating Current-Section Chord Bar) — track visible lyric section
+  // Mode 4 (#4 Floating Current-Section Chord Bar) — pin via portal + track visible lyric section
   useEffect(() => {
-    if (effectiveMode !== 'floating' || typeof IntersectionObserver === 'undefined') {
+    if (effectiveMode !== 'floating') {
+      setIsFloatingPinned(false);
       return undefined;
     }
 
-    const nodes = floatingSectionRefs.current.filter(Boolean);
-    if (nodes.length === 0) return undefined;
+    let rafId = 0;
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible.length > 0) {
-          const idx = Number(visible[0].target.dataset.secIndex);
-          if (Number.isFinite(idx)) setActiveFloatingIdx(idx);
-        }
-      },
-      {
-        rootMargin: '-18% 0px -58% 0px',
-        threshold: [0, 0.25, 0.6],
+    const getSafeTop = () => {
+      try {
+        const raw = getComputedStyle(document.documentElement).getPropertyValue('--sat');
+        const val = parseFloat(raw);
+        return Number.isFinite(val) ? val : 0;
+      } catch {
+        return 0;
       }
-    );
+    };
 
-    nodes.forEach((node) => observer.observe(node));
-    return () => observer.disconnect();
-  }, [effectiveMode, parsed.paired]);
+    const syncFloatingState = () => {
+      rafId = 0;
+      const safeTop = getSafeTop();
+      const anchorEl = floatingAnchorRef.current;
+      let pinned = false;
+      if (anchorEl) {
+        const anchorRect = anchorEl.getBoundingClientRect();
+        pinned = anchorRect.top < safeTop + 10;
+      }
+      setIsFloatingPinned((prev) => (prev === pinned ? prev : pinned));
+
+      if (!pinned && !floatingExpanded && floatingBarRef.current) {
+        const h = Math.round(floatingBarRef.current.offsetHeight);
+        if (h > 36) {
+          setFloatingBarHeight((prev) => (Math.abs(prev - h) > 2 ? h : prev));
+        }
+      }
+
+      const nodes = floatingSectionRefs.current;
+      if (!nodes || nodes.length === 0) return;
+
+      const atBottom =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 40;
+      if (atBottom && parsed.paired.length > 0) {
+        setActiveFloatingIdx(parsed.paired.length - 1);
+        return;
+      }
+
+      const probeY = safeTop + (pinned ? floatingBarHeight + 32 : 150);
+      let foundIdx = 0;
+      for (let i = 0; i < parsed.paired.length; i += 1) {
+        const el = nodes[i];
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= probeY) {
+          foundIdx = i;
+        } else {
+          break;
+        }
+      }
+      setActiveFloatingIdx((prev) => (prev === foundIdx ? prev : foundIdx));
+    };
+
+    const onScroll = () => {
+      if (!rafId) rafId = window.requestAnimationFrame(syncFloatingState);
+    };
+
+    syncFloatingState();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
+  }, [effectiveMode, parsed.paired, floatingExpanded, floatingBarHeight]);
 
   const activeFloatingSection = parsed.paired[activeFloatingIdx] || parsed.paired[0] || null;
+  const floatingChordsHtml = useMemo(() => {
+    if (activeFloatingSection?.chordsHtml) return activeFloatingSection.chordsHtml;
+    for (let i = activeFloatingIdx - 1; i >= 0; i -= 1) {
+      if (parsed.paired[i]?.chordsHtml) return parsed.paired[i].chordsHtml;
+    }
+    return currentChords;
+  }, [activeFloatingSection, activeFloatingIdx, parsed.paired, currentChords]);
   const chordStyle = chordColor ? { '--song-chord-color': chordColor } : undefined;
 
   const modeOptions = [
@@ -376,9 +435,13 @@ export default function DualSongView({
       )}
 
       {/* MODE 4: Floating Current-Section Chord Bar (#4) */}
-      {effectiveMode === 'floating' && (
-        <div className="dual-floating-wrap">
-          <div className={`dual-floating-bar ${floatingExpanded ? 'is-expanded' : ''}`}>
+      {effectiveMode === 'floating' && (() => {
+        const floatingBarNode = (
+          <div
+            ref={!isFloatingPinned ? floatingBarRef : undefined}
+            className={`dual-floating-bar ${floatingExpanded ? 'is-expanded' : ''} ${isFloatingPinned ? 'is-pinned' : ''}`}
+            data-no-swipe="true"
+          >
             <button
               type="button"
               className="dual-floating-bar-trigger"
@@ -386,35 +449,38 @@ export default function DualSongView({
                 triggerHaptic('Light');
                 setFloatingExpanded((prev) => !prev);
               }}
+              aria-expanded={floatingExpanded}
             >
               <div className="dual-floating-bar-meta">
-                {activeFloatingSection?.label && (
-                  <span
-                    className="dual-sec-badge is-compact"
-                    style={{ '--sec-accent': activeFloatingSection.color }}
-                  >
-                    {activeFloatingSection.label}
+                <span
+                  className="dual-sec-badge is-compact"
+                  style={{ '--sec-accent': activeFloatingSection?.color }}
+                >
+                  {activeFloatingSection?.label || labels.chords}
+                </span>
+                {parsed.paired.length > 1 && (
+                  <span className="dual-floating-counter">
+                    {activeFloatingIdx + 1}/{parsed.paired.length}
                   </span>
                 )}
-                {!floatingExpanded && (
-                  <pre
-                    className="chords-block dual-floating-inline-chords"
-                    style={chordStyle}
-                    dangerouslySetInnerHTML={{
-                      __html: activeFloatingSection?.chordsHtml || currentChords,
-                    }}
-                  />
-                )}
-                {floatingExpanded && (
-                  <span className="dual-floating-expand-title">{labels.expandChords}</span>
-                )}
               </div>
-              <span className="dual-floating-chevron" aria-hidden="true">
-                {floatingExpanded ? '▴' : '▾'}
+              <span className="dual-floating-toggle-pill">
+                <span>{floatingExpanded ? labels.collapseChords : labels.expandChords}</span>
+                <span className="dual-floating-chevron" aria-hidden="true">
+                  {floatingExpanded ? '▴' : '▾'}
+                </span>
               </span>
             </button>
 
-            {floatingExpanded && (
+            {!floatingExpanded ? (
+              <div className="dual-floating-chords-preview">
+                <pre
+                  className="chords-block dual-floating-inline-chords"
+                  style={chordStyle}
+                  dangerouslySetInnerHTML={{ __html: floatingChordsHtml }}
+                />
+              </div>
+            ) : (
               <div className="dual-floating-drawer">
                 <pre
                   className="chords-block"
@@ -424,39 +490,57 @@ export default function DualSongView({
               </div>
             )}
           </div>
+        );
 
-          <div className="dual-floating-lyrics-list">
-            {parsed.paired.map((sec, idx) => (
-              <div
-                key={sec.id}
-                ref={(el) => {
-                  floatingSectionRefs.current[idx] = el;
-                }}
-                data-sec-index={idx}
-                className={`dual-floating-sec ${idx === activeFloatingIdx ? 'is-current' : ''}`}
-              >
-                {sec.label && (
-                  <div className="dual-floating-sec-label" style={{ '--sec-accent': sec.color }}>
-                    {sec.label}
-                  </div>
-                )}
-                {sec.lyricsRaw ? (
-                  <pre
-                    className="lyrics-block"
-                    dangerouslySetInnerHTML={{ __html: renderLyricsWithStageNotes(sec.lyricsRaw) }}
-                  />
-                ) : sec.chordsHtml ? (
-                  <pre
-                    className="chords-block dual-floating-only-chords"
-                    style={chordStyle}
-                    dangerouslySetInnerHTML={{ __html: sec.chordsHtml }}
-                  />
-                ) : null}
-              </div>
-            ))}
+        return (
+          <div className="dual-floating-wrap">
+            <div ref={floatingAnchorRef} className="dual-floating-anchor" aria-hidden="true" />
+            {isFloatingPinned && typeof document !== 'undefined' ? (
+              <>
+                <div
+                  className="dual-floating-spacer"
+                  style={{ height: `${floatingBarHeight}px` }}
+                  aria-hidden="true"
+                />
+                {createPortal(floatingBarNode, document.body)}
+              </>
+            ) : (
+              floatingBarNode
+            )}
+
+            <div className="dual-floating-lyrics-list">
+              {parsed.paired.map((sec, idx) => (
+                <div
+                  key={sec.id}
+                  ref={(el) => {
+                    floatingSectionRefs.current[idx] = el;
+                  }}
+                  data-sec-index={idx}
+                  className={`dual-floating-sec ${idx === activeFloatingIdx ? 'is-current' : ''}`}
+                >
+                  {sec.label && (
+                    <div className="dual-floating-sec-label" style={{ '--sec-accent': sec.color }}>
+                      {sec.label}
+                    </div>
+                  )}
+                  {sec.lyricsRaw ? (
+                    <pre
+                      className="lyrics-block"
+                      dangerouslySetInnerHTML={{ __html: renderLyricsWithStageNotes(sec.lyricsRaw) }}
+                    />
+                  ) : sec.chordsHtml ? (
+                    <pre
+                      className="chords-block dual-floating-only-chords"
+                      style={chordStyle}
+                      dangerouslySetInnerHTML={{ __html: sec.chordsHtml }}
+                    />
+                  ) : null}
+                </div>
+              ))}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
     </div>
   );
 }
