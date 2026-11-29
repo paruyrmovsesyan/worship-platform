@@ -801,6 +801,8 @@ if ($action === 'send_message' && $method === 'POST') {
         wp_push_send_to_user($pdo, $oid, $push_title, $push_msg, "/chat/$chat_id", [
             'type' => 'chat',
             'chat_id' => $chat_id,
+            'sender_id' => (int)($_SESSION['user_id'] ?? 0),
+            'sender_name' => (string)$senderName,
         ]);
     }
     

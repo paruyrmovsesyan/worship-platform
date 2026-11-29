@@ -141,6 +141,8 @@ if ($action === 'reply') {
             wp_push_send_to_user($pdo, $oid, $pushTitle, $pushMsg, "/chat/{$chatId}", [
                 'type' => 'chat',
                 'chat_id' => $chatId,
+                'sender_id' => $userId,
+                'sender_name' => (string)$senderName,
             ]);
         }
 

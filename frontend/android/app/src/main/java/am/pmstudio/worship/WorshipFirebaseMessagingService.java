@@ -5,13 +5,19 @@ import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Build;
 import androidx.annotation.NonNull;
 import androidx.core.app.Person;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.RemoteInput;
+import androidx.core.graphics.drawable.IconCompat;
 import com.capacitorjs.plugins.pushnotifications.PushNotificationsPlugin;
 import com.google.firebase.messaging.FirebaseMessagingService;
 import com.google.firebase.messaging.RemoteMessage;
@@ -144,17 +150,30 @@ public class WorshipFirebaseMessagingService extends FirebaseMessagingService {
          .build();
 
         // Telegram / WhatsApp style NotificationCompat.MessagingStyle
+        Bitmap avatarBitmap = createAvatarBitmap(title);
+        IconCompat avatarIcon = IconCompat.createWithBitmap(avatarBitmap);
+
+        // Sender person (shown as conversation contact with circular avatar and badge)
         Person senderPerson = new Person.Builder()
             .setName(title)
+            .setIcon(avatarIcon)
             .setKey("user_" + (data.get("sender_id") != null ? data.get("sender_id") : chatId))
             .build();
 
-        NotificationCompat.MessagingStyle messagingStyle = new NotificationCompat.MessagingStyle(senderPerson)
+        // Local device user (recipient)
+        Person localUser = new Person.Builder()
+            .setName("Ես")
+            .setKey("user_me_" + userId)
+            .build();
+
+        NotificationCompat.MessagingStyle messagingStyle = new NotificationCompat.MessagingStyle(localUser)
             .setConversationTitle(null)
+            .setGroupConversation(false)
             .addMessage(body, System.currentTimeMillis(), senderPerson);
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, channelId)
             .setSmallIcon(R.drawable.ic_stat_notification)
+            .setLargeIcon(avatarBitmap)
             .setColor(Color.parseColor("#9D72FF"))
             .setStyle(messagingStyle)
             .setContentTitle(title)
@@ -167,5 +186,36 @@ public class WorshipFirebaseMessagingService extends FirebaseMessagingService {
             .setCategory(NotificationCompat.CATEGORY_MESSAGE);
 
         notificationManager.notify(notificationId, builder.build());
+    }
+
+    private Bitmap createAvatarBitmap(String name) {
+        int size = 128;
+        Bitmap bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bitmap);
+
+        Paint bgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        bgPaint.setColor(Color.parseColor("#7C3AED"));
+        canvas.drawCircle(size / 2f, size / 2f, size / 2f, bgPaint);
+
+        String initial = "W";
+        if (name != null) {
+            String trimmed = name.trim();
+            if (!trimmed.isEmpty()) {
+                initial = trimmed.substring(0, 1).toUpperCase();
+            }
+        }
+
+        Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        textPaint.setColor(Color.WHITE);
+        textPaint.setTextSize(58);
+        textPaint.setTypeface(Typeface.create(Typeface.DEFAULT, Typeface.BOLD));
+        textPaint.setTextAlign(Paint.Align.CENTER);
+
+        Rect bounds = new Rect();
+        textPaint.getTextBounds(initial, 0, initial.length(), bounds);
+        float y = (size / 2f) + (bounds.height() / 2f) - bounds.bottom;
+        canvas.drawText(initial, size / 2f, y, textPaint);
+
+        return bitmap;
     }
 }
