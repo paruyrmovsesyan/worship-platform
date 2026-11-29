@@ -1569,14 +1569,19 @@ export default function SongView() {
   }, [arrangementSections, effectiveViewMode]);
 
   // Keep active pill gently visible inside horizontal arrangement ribbon
+  // (scroll ONLY the ribbon horizontally — never call scrollIntoView which pulls window vertically back up)
   useEffect(() => {
     const ribbon = ribbonRef.current;
     if (!ribbon) return;
     const activePill = ribbon.children[activeSectionIdx];
-    if (activePill && typeof activePill.scrollIntoView === 'function') {
-      try {
-        activePill.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' });
-      } catch {}
+    if (!activePill) return;
+    const pillRect = activePill.getBoundingClientRect();
+    const ribbonRect = ribbon.getBoundingClientRect();
+    const targetLeft = ribbon.scrollLeft + (pillRect.left - ribbonRect.left) - (ribbon.clientWidth - pillRect.width) / 2;
+    try {
+      ribbon.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+    } catch {
+      ribbon.scrollLeft = Math.max(0, targetLeft);
     }
   }, [activeSectionIdx]);
 
