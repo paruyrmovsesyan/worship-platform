@@ -43,11 +43,14 @@ const isHorizontalScrollTarget = (target) => {
   return false;
 };
 
-const getNavIndex = (pathname, routes) => routes.findIndex((route) => route.path === pathname);
+const getNavIndex = (pathname, routes) => routes.findIndex((route) => {
+  const routePath = route.path.split('?')[0];
+  return routePath === pathname;
+});
 
 const getFallbackBackPath = (pathname, user) => {
   if (pathname.startsWith('/song/') || pathname === '/favorites' || pathname === '/transpose') return '/songs';
-  if (pathname.startsWith('/chat/') || pathname === '/chats') return '/friends';
+  if (pathname.startsWith('/chat/') || pathname === '/friends') return '/chats';
   if (pathname.startsWith('/settings') || pathname === '/notifications') return user ? '/profile' : '/';
   if (pathname.startsWith('/setlists/')) return '/setlists';
   if (pathname.startsWith('/news/')) return '/news';
@@ -93,14 +96,20 @@ export function usePwaSwipeNavigation({
 
   useEffect(() => {
     if (!enabled) return undefined;
-    if (pathname.startsWith('/login') || pathname.startsWith('/register')) return undefined;
+    if (pathname.startsWith('/register') || pathname.startsWith('/forgot-password')) return undefined;
 
-    const routes = [
-      { key: 'home', path: '/' },
-      { key: 'songs', path: '/songs' },
-      { key: 'friends', path: '/friends' },
-      { key: 'profile', path: user ? '/profile' : '/login' },
-    ];
+    const routes = user
+      ? [
+          { key: 'home', path: '/' },
+          { key: 'songs', path: '/songs' },
+          { key: 'chats', path: '/chats' },
+          { key: 'profile', path: '/profile' },
+        ]
+      : [
+          { key: 'home', path: '/' },
+          { key: 'songs', path: '/songs' },
+          { key: 'profile', path: '/login?next=/profile' },
+        ];
 
     let startX = 0;
     let startY = 0;

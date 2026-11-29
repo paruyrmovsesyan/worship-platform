@@ -267,7 +267,7 @@ export default function MobileNav() {
 
   useEffect(() => {
     const primaryPaths = ['/', '/songs', '/chats', '/profile', '/login'];
-    if (!primaryPaths.includes(location.pathname)) {
+    if (!isNativeApp || !primaryPaths.includes(location.pathname)) {
       return undefined;
     }
 
@@ -354,7 +354,7 @@ export default function MobileNav() {
       document.removeEventListener('touchcancel', onCancel);
       document.removeEventListener('click', onClickCapture, true);
     };
-  }, [location.pathname, profilePath, user, isKeyboardOpen, guardPath, switchNativeTab]);
+  }, [isNativeApp, location.pathname, profilePath, user, isKeyboardOpen, guardPath, switchNativeTab]);
 
   const handleTabChange = (nextPath) => {
     if (!nextPath || !guardPath(nextPath)) return;
