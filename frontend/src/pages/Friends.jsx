@@ -5,7 +5,7 @@ import { useLanguage } from '../context/LanguageContext';
 import { useIsAppMode, useIsNativeApp } from '../hooks/useIsPWA';
 import { usePageReady } from '../hooks/usePageReady';
 import { FriendsSkeleton } from '../components/NativeSkeletons';
-import ChatsList from './ChatsList';
+import { triggerHaptic } from '../utils/nativeFeatures';
 import './Friends.css';
 
 export default function Friends() {
@@ -19,7 +19,9 @@ export default function Friends() {
   const [friends, setFriends] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState([]);
-  const [activeTab, setActiveTab] = useState('friends'); // default to 'friends' in website mode
+  const [searchingUsers, setSearchingUsers] = useState(false);
+  const [onlineOnly, setOnlineOnly] = useState(false);
+  const [activeTab, setActiveTab] = useState('friends'); // default to 'friends'
   const searchInputRef = useRef(null);
 
   usePageReady(loading || authLoading);
@@ -55,21 +57,25 @@ export default function Friends() {
   }, [user, authLoading, navigate]);
 
   useEffect(() => {
-    if (searchQuery.length < 2) {
+    if (searchQuery.trim().length < 2) {
       setSearchResults([]);
+      setSearchingUsers(false);
       return;
     }
+    setSearchingUsers(true);
     const timer = setTimeout(async () => {
       try {
-        const res = await fetch(`/friends_api.php?action=search_users&q=${encodeURIComponent(searchQuery)}`);
+        const res = await fetch(`/friends_api.php?action=search_users&q=${encodeURIComponent(searchQuery.trim())}`);
         const data = await res.json();
         if (data.ok) {
           setSearchResults(data.users || []);
         }
       } catch (e) {
         console.error(e);
+      } finally {
+        setSearchingUsers(false);
       }
-    }, 400);
+    }, 320);
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
@@ -392,61 +398,92 @@ export default function Friends() {
   }
 
   // ════════════════════════════════════════════════════════════════
-  // PWA MODE DISPLAY (100% UNTOUCHED ORIGINAL LAYOUT)
+  // MOBILE APP & PWA DISPLAY (4-Way Design System)
   // ════════════════════════════════════════════════════════════════
-  const renderFriendRow = (friend, actions, variant = 'default') => (
-    <div key={`${variant}-${friend.friend_id}`} className={`friend-list-row ${variant === 'request' ? 'request-row' : ''}`}>
-      <div className="friend-avatar" aria-hidden="true">
-        {getInitials(friend.name, 'U')}
+  const onlineFriends = acceptedFriends.filter(f => Number(f.is_online) === 1);
+  const visibleFriends = onlineOnly ? onlineFriends : acceptedFriends;
+
+  const renderFriendRow = (friend, actions, variant = 'default') => {
+    const isOnline = Number(friend.is_online) === 1;
+    return (
+      <div key={`${variant}-${friend.friend_id}`} className={`friend-list-row ${variant === 'request' ? 'request-row' : ''}`}>
+        <button
+          type="button"
+          className="friend-row-profile-hit"
+          onClick={() => {
+            triggerHaptic('Light');
+            navigate(`/profile/${friend.friend_id}`);
+          }}
+        >
+          <div className="friend-avatar" aria-hidden="true">
+            {getInitials(friend.name, 'U')}
+            {isOnline && <span className="friend-online-dot" />}
+          </div>
+          <div className="friend-main">
+            <strong>{friend.name}</strong>
+            {friend.username && (
+              <span className="friend-username">@{friend.username.replace(/^@+/, '')}</span>
+            )}
+            <span className="friend-sub-email">{friend.email}</span>
+          </div>
+        </button>
+        <div className="friend-row-actions">
+          {actions}
+        </div>
       </div>
-      <div className="friend-main">
-        <strong>{friend.name}</strong>
-        {friend.username && (
-          <span style={{ color: '#00d4ff', fontSize: '0.78rem', fontWeight: 600 }}>@{friend.username.replace(/^@+/, '')}</span>
-        )}
-        <span>{friend.email}</span>
-      </div>
-      <div className="friend-row-actions">
-        {actions}
-      </div>
-    </div>
-  );
+    );
+  };
 
   return (
-    <div className="page-container animate-fade-in friends-page">
+    <div className="page-container animate-fade-in friends-page friends-app-v2">
       <div className="page-header friends-page-header">
         <div className="friends-title-row">
-          <h1 className="page-title">{t('nav.friends', 'Ընկերներ')}</h1>
+          <div className="friends-title-left">
+            <button
+              type="button"
+              className="friends-back-btn"
+              data-native-route-back="true"
+              onClick={() => {
+                triggerHaptic('Light');
+                navigate(-1);
+              }}
+              aria-label={t('common.back', 'Վերադառնալ')}
+            >
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M15 18l-6-6 6-6" />
+              </svg>
+            </button>
+            <h1 className="page-title">{t('nav.friends', 'Ընկերներ')}</h1>
+            <span className="friends-count-pill">{acceptedFriends.length}</span>
+          </div>
+
           <div className="friends-header-actions">
             <button
               type="button"
               className={`friends-icon-btn ${activeTab === 'requests' ? 'active' : ''}`}
-              onClick={() => setActiveTab('requests')}
-              aria-label={t('friends.tabs.requests')}
+              onClick={() => {
+                triggerHaptic('Light');
+                setSearchQuery('');
+                setActiveTab(activeTab === 'requests' ? 'friends' : 'requests');
+              }}
+              aria-label={t('friends.tabs.requests', 'Հարցումներ')}
             >
-              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <path d="M16 11a4 4 0 1 0-8 0"></path>
                 <path d="M3 21a7 7 0 0 1 14 0"></path>
                 <path d="M19 8v6"></path>
                 <path d="M22 11h-6"></path>
               </svg>
-              {totalRequests > 0 && <span className="friends-icon-badge">{totalRequests > 9 ? '9+' : totalRequests}</span>}
-            </button>
-            <button
-              type="button"
-              className="friends-icon-btn"
-              onClick={() => searchInputRef.current?.focus()}
-              aria-label={t('friends.tabs.add')}
-            >
-              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M12 5v14"></path>
-                <path d="M5 12h14"></path>
-              </svg>
+              {incomingRequests.length > 0 && (
+                <span className="friends-icon-badge">{incomingRequests.length > 9 ? '9+' : incomingRequests.length}</span>
+              )}
             </button>
           </div>
         </div>
+
+        {/* Search Input */}
         <div className={`friends-search-pill ${isSearching ? 'active' : ''}`}>
-          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="11" cy="11" r="8"></circle>
             <path d="m21 21-4.35-4.35"></path>
           </svg>
@@ -455,133 +492,257 @@ export default function Friends() {
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={t('friends.searchPlaceholder')}
+            placeholder={t('friends.searchPlaceholder', 'Որոնել անունով, @username-ով կամ էլ․ փոստով…')}
             autoComplete="off"
           />
+          {searchingUsers && <span className="friends-search-spinner" aria-hidden="true" />}
           {isSearching && (
-            <button type="button" className="friends-search-clear" onClick={() => setSearchQuery('')} aria-label={t('friends.cancel')}>
+            <button
+              type="button"
+              className="friends-search-clear"
+              onClick={() => setSearchQuery('')}
+              aria-label={t('friends.cancel', 'Մաքրել')}
+            >
               ×
             </button>
           )}
         </div>
+
+        {/* Incoming Requests Alert Banner */}
         {incomingRequests.length > 0 && activeTab !== 'requests' && !isSearching && (
-          <button type="button" className="friends-request-banner" onClick={() => setActiveTab('requests')}>
-            <span>{t('friends.incomingTitle')}</span>
-            <strong>{incomingRequests.length}</strong>
+          <button
+            type="button"
+            className="friends-request-banner"
+            onClick={() => {
+              triggerHaptic('Light');
+              setActiveTab('requests');
+            }}
+          >
+            <span className="friends-banner-left">
+              <span className="friends-banner-dot" />
+              <span>{t('friends.incomingTitle', 'Նոր ընկերության հայտեր')}</span>
+            </span>
+            <strong>{incomingRequests.length} ›</strong>
           </button>
         )}
+
+        {/* Quick Online / Recent Friends Strip */}
         {acceptedFriends.length > 0 && !isSearching && (
-          <div className="friends-avatar-strip" aria-label={t('friends.tabs.myFriends')}>
-            {acceptedFriends.slice(0, 12).map(friend => (
-              <button type="button" key={friend.friend_id} className="friends-avatar-chip" onClick={() => openChat(friend.friend_id)}>
-                <span className="friend-avatar" aria-hidden="true">{getInitials(friend.name, 'U')}</span>
-                <small>{friend.name}</small>
-              </button>
-            ))}
+          <div className="friends-avatar-strip" aria-label={t('friends.tabs.myFriends', 'Իմ ընկերները')}>
+            {(onlineFriends.length > 0 ? [...onlineFriends, ...acceptedFriends.filter(f => Number(f.is_online) !== 1)] : acceptedFriends)
+              .slice(0, 12)
+              .map(friend => (
+                <button
+                  type="button"
+                  key={friend.friend_id}
+                  className="friends-avatar-chip"
+                  onClick={() => {
+                    triggerHaptic('Light');
+                    openChat(friend.friend_id);
+                  }}
+                >
+                  <span className="friend-avatar" aria-hidden="true">
+                    {getInitials(friend.name, 'U')}
+                    {Number(friend.is_online) === 1 && <span className="friend-online-dot" />}
+                  </span>
+                  <small>{friend.name}</small>
+                </button>
+              ))}
           </div>
         )}
-        <div className="friends-summary">
-          <div className="friends-summary-card active">
-            <span>{t('friends.tabs.chats')}</span>
-            <strong>{chatCount}</strong>
+
+        {/* Interactive Summary Pills */}
+        {!isSearching && (
+          <div className="friends-summary">
+            <button
+              type="button"
+              className={`friends-summary-card ${activeTab === 'friends' && !onlineOnly ? 'active' : ''}`}
+              onClick={() => {
+                triggerHaptic('Light');
+                setOnlineOnly(false);
+                setActiveTab('friends');
+              }}
+            >
+              <span>{t('friends.tabs.myFriends', 'Ընկերներ')}</span>
+              <strong>{acceptedFriends.length}</strong>
+            </button>
+            <button
+              type="button"
+              className={`friends-summary-card ${activeTab === 'friends' && onlineOnly ? 'active' : ''}`}
+              onClick={() => {
+                triggerHaptic('Light');
+                setOnlineOnly(true);
+                setActiveTab('friends');
+              }}
+            >
+              <span className="friends-stat-online">
+                <i className="friends-stat-dot" />
+                {t('friends.online', 'Առցանց')}
+              </span>
+              <strong>{onlineFriends.length}</strong>
+            </button>
+            <button
+              type="button"
+              className={`friends-summary-card accent ${activeTab === 'requests' ? 'active' : ''}`}
+              onClick={() => {
+                triggerHaptic('Light');
+                setOnlineOnly(false);
+                setActiveTab('requests');
+              }}
+            >
+              <span>{t('friends.tabs.requests', 'Հայտեր')}</span>
+              <strong>{totalRequests}</strong>
+            </button>
           </div>
-          <div className="friends-summary-card">
-            <span>{t('friends.tabs.myFriends')}</span>
-            <strong>{acceptedFriends.length}</strong>
-          </div>
-          <div className="friends-summary-card accent">
-            <span>{t('friends.tabs.requests')}</span>
-            <strong>{incomingRequests.length}</strong>
-          </div>
-        </div>
+        )}
       </div>
 
-      {!isSearching && (
-      <div className="friends-view-switcher" role="tablist" aria-label={t('nav.friends', 'Ընկերներ')}>
-        <button 
-          className={`friends-view-btn ${activeTab === 'chats' ? 'active' : ''}`} 
-          onClick={() => setActiveTab('chats')}
-        >
-          <span>{t('friends.tabs.chats')}</span>
-          <strong>{chatCount}</strong>
-        </button>
-        <button 
-          className={`friends-view-btn ${activeTab === 'friends' ? 'active' : ''}`} 
-          onClick={() => setActiveTab('friends')}
-        >
-          <span>{t('friends.tabs.myFriends')}</span>
-          <strong>{acceptedFriends.length}</strong>
-        </button>
-      </div>
-      )}
-
+      {/* Main Content Panel */}
       <div className="friends-tab-content friends-shell-panel">
-        {activeTab === 'requests' && !isSearching && (
-          <button type="button" className="friends-inline-back" onClick={() => setActiveTab('chats')}>
-            {t('friends.tabs.chats')}
-          </button>
-        )}
-
         {isSearching && (
           <div className="friends-panel friends-search-panel">
             {searchQuery.trim().length < 2 ? (
-              <p className="friends-search-empty">{t('friends.findDesc')}</p>
+              <p className="friends-search-empty">{t('friends.findDesc', 'Մուտքագրեք առնվազն 2 տառ՝ թիմակիցներին գտնելու համար')}</p>
+            ) : searchingUsers && searchResults.length === 0 ? (
+              <p className="friends-search-empty">{t('common.loading', 'Որոնում…')}</p>
             ) : searchResults.length > 0 ? (
               <div className="friend-list search-results">
                 {searchResults.map(u => (
                   <div key={u.id} className="friend-list-row search-row">
-                    <div className="friend-avatar" aria-hidden="true">
-                      {getInitials(u.name, 'U')}
-                    </div>
-                    <div className="friend-main">
-                      <strong>{u.name}</strong>
-                      {u.username && (
-                        <span style={{ color: '#00d4ff', fontSize: '0.78rem', fontWeight: 600 }}>@{u.username.replace(/^@+/, '')}</span>
-                      )}
-                      <span>{u.email}</span>
-                    </div>
+                    <button
+                      type="button"
+                      className="friend-row-profile-hit"
+                      onClick={() => {
+                        triggerHaptic('Light');
+                        navigate(`/profile/${u.id}`);
+                      }}
+                    >
+                      <div className="friend-avatar" aria-hidden="true">
+                        {getInitials(u.name, 'U')}
+                      </div>
+                      <div className="friend-main">
+                        <strong>{u.name}</strong>
+                        {u.username && (
+                          <span className="friend-username">@{u.username.replace(/^@+/, '')}</span>
+                        )}
+                        <span className="friend-sub-email">{u.email}</span>
+                      </div>
+                    </button>
                     <div className="friend-row-actions">
                       {u.friend_status === 'accepted' ? (
-                        <button className="btn btn-secondary btn-small" onClick={() => openChat(u.id)}>{t('friends.alreadyFriends')}</button>
+                        <button
+                          type="button"
+                          className="friends-pill-btn secondary"
+                          onClick={() => {
+                            triggerHaptic('Light');
+                            openChat(u.id);
+                          }}
+                        >
+                          {t('friends.chat', 'Գրել')}
+                        </button>
                       ) : u.friend_status === 'pending' ? (
                         u.is_requester ? (
-                          <button className="btn btn-secondary btn-small" onClick={() => removeFriend(u.id, true)}>{t('friends.cancelRequest')}</button>
+                          <button
+                            type="button"
+                            className="friends-pill-btn secondary"
+                            onClick={() => {
+                              triggerHaptic('Light');
+                              removeFriend(u.id, true);
+                            }}
+                          >
+                            {t('friends.cancelRequest', 'Չեղարկել')}
+                          </button>
                         ) : (
-                          <button className="btn btn-primary btn-small" onClick={() => acceptFriend(u.id)}>{t('friends.acceptRequest')}</button>
+                          <button
+                            type="button"
+                            className="friends-pill-btn primary"
+                            onClick={() => {
+                              triggerHaptic('Light');
+                              acceptFriend(u.id);
+                            }}
+                          >
+                            {t('friends.acceptRequest', 'Ընդունել')}
+                          </button>
                         )
                       ) : (
-                        <button className="btn btn-primary btn-small" onClick={() => addFriend(u.id)}>{t('friends.addFriend')}</button>
+                        <button
+                          type="button"
+                          className="friends-pill-btn primary"
+                          onClick={() => {
+                            triggerHaptic('Light');
+                            addFriend(u.id);
+                          }}
+                        >
+                          + {t('friends.addFriend', 'Ավելացնել')}
+                        </button>
                       )}
                     </div>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="friends-search-empty">{t('friends.searchEmpty').replace('{{query}}', searchQuery)}</p>
+              <p className="friends-search-empty">{t('friends.searchEmpty', '«{{query}}» որոնմամբ օգտատեր չի գտնվել').replace('{{query}}', searchQuery)}</p>
             )}
           </div>
-        )}
-
-        {/* TAB: CHATS */}
-        {!isSearching && activeTab === 'chats' && (
-          <ChatsList isEmbedded={true} />
         )}
 
         {/* TAB: FRIENDS */}
         {!isSearching && activeTab === 'friends' && (
           <div className="friends-panel">
-            {acceptedFriends.length === 0 ? (
+            {visibleFriends.length === 0 ? (
               <div className="empty-state friends-empty-card">
-                <span className="icon">🤝</span>
-                <p>{t('friends.emptyFriends')}</p>
+                <div className="friends-empty-orb" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                </div>
+                <p>{onlineOnly ? t('friends.noOnlineFriends', 'Այս պահին առցանց ընկերներ չկան') : t('friends.emptyFriends', 'Ընկերներ դեռ չունեք')}</p>
+                {onlineOnly ? (
+                  <button type="button" className="friends-pill-btn secondary" onClick={() => setOnlineOnly(false)}>
+                    {t('friends.showAll', 'Ցուցադրել բոլորին')}
+                  </button>
+                ) : (
+                  <button type="button" className="friends-pill-btn primary" onClick={() => searchInputRef.current?.focus()}>
+                    {t('friends.tabs.add', 'Գտնել ընկերներ')}
+                  </button>
+                )}
               </div>
             ) : (
               <div className="friend-list">
-                {acceptedFriends.map(f => renderFriendRow(
+                {visibleFriends.map(f => renderFriendRow(
                   f,
                   <>
-                    <button className="btn btn-primary btn-small" onClick={() => openChat(f.friend_id)}>{t('friends.chat')}</button>
-                    <button className="btn btn-secondary btn-small" onClick={() => removeFriend(f.friend_id)}>{t('friends.remove')}</button>
+                    <button
+                      type="button"
+                      className="friends-pill-btn primary"
+                      onClick={() => {
+                        triggerHaptic('Light');
+                        openChat(f.friend_id);
+                      }}
+                    >
+                      <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+                      </svg>
+                      <span>{t('friends.chat', 'Գրել')}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="friends-remove-icon-btn"
+                      onClick={() => {
+                        triggerHaptic('Light');
+                        removeFriend(f.friend_id);
+                      }}
+                      aria-label={t('friends.remove', 'Ջնջել')}
+                      title={t('friends.remove', 'Ջնջել')}
+                    >
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                      </svg>
+                    </button>
                   </>
                 ))}
               </div>
@@ -594,17 +755,39 @@ export default function Friends() {
           <div className="friends-request-layout">
             <div className="friends-panel">
               <h3 className="friends-section-title">
-                {t('friends.incomingTitle')} ({incomingRequests.length})
+                {t('friends.incomingTitle', 'Մուտքային հայտեր')} ({incomingRequests.length})
               </h3>
               {incomingRequests.length === 0 ? (
-                <p className="friends-muted-message">{t('friends.noIncoming')}</p>
+                <p className="friends-muted-message">{t('friends.noIncoming', 'Մուտքային հայտեր չկան')}</p>
               ) : (
                 <div className="friend-list request-list">
                   {incomingRequests.map(f => renderFriendRow(
                     f,
                     <>
-                      <button className="btn btn-primary btn-small" onClick={() => acceptFriend(f.friend_id)}>{t('friends.accept')}</button>
-                      <button className="btn btn-secondary btn-small" onClick={() => removeFriend(f.friend_id, true)}>{t('friends.reject')}</button>
+                      <button
+                        type="button"
+                        className="friends-pill-btn primary"
+                        onClick={() => {
+                          triggerHaptic('Light');
+                          acceptFriend(f.friend_id);
+                        }}
+                      >
+                        {t('friends.accept', 'Ընդունել')}
+                      </button>
+                      <button
+                        type="button"
+                        className="friends-remove-icon-btn"
+                        onClick={() => {
+                          triggerHaptic('Light');
+                          removeFriend(f.friend_id, true);
+                        }}
+                        aria-label={t('friends.reject', 'Մերժել')}
+                      >
+                        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                          <line x1="18" y1="6" x2="6" y2="18" />
+                          <line x1="6" y1="6" x2="18" y2="18" />
+                        </svg>
+                      </button>
                     </>,
                     'request'
                   ))}
@@ -614,15 +797,24 @@ export default function Friends() {
 
             <div className="friends-panel">
               <h3 className="friends-section-title">
-                {t('friends.outgoingTitle')} ({outgoingRequests.length})
+                {t('friends.outgoingTitle', 'Ուղարկված հայտեր')} ({outgoingRequests.length})
               </h3>
               {outgoingRequests.length === 0 ? (
-                <p className="friends-muted-message">{t('friends.noOutgoing')}</p>
+                <p className="friends-muted-message">{t('friends.noOutgoing', 'Ուղարկված հայտեր չկան')}</p>
               ) : (
                 <div className="friend-list request-list">
                   {outgoingRequests.map(f => renderFriendRow(
                     f,
-                    <button className="btn btn-secondary btn-small" onClick={() => removeFriend(f.friend_id, true)}>{t('friends.cancel')}</button>,
+                    <button
+                      type="button"
+                      className="friends-pill-btn secondary"
+                      onClick={() => {
+                        triggerHaptic('Light');
+                        removeFriend(f.friend_id, true);
+                      }}
+                    >
+                      {t('friends.cancel', 'Չեղարկել')}
+                    </button>,
                     'request'
                   ))}
                 </div>
@@ -631,7 +823,6 @@ export default function Friends() {
           </div>
         )}
       </div>
-
     </div>
   );
 }
