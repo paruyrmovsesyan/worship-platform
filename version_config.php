@@ -681,8 +681,8 @@ function wp_version_sanitize(array $raw): array {
     $config['web_release_stamp'] = mb_substr(trim((string)($config['web_release_stamp'] ?? '')), 0, 80);
     $config['app_release_type'] = wp_version_sanitize_release_type($config['app_release_type'] ?? $defaults['app_release_type']);
     $config['web_release_type'] = wp_version_sanitize_release_type($config['web_release_type'] ?? $defaults['web_release_type']);
-    $config['app_release_summary'] = mb_substr(trim((string)($config['app_release_summary'] ?? '')), 0, 240);
-    $config['web_release_summary'] = mb_substr(trim((string)($config['web_release_summary'] ?? '')), 0, 240);
+    $config['app_release_summary'] = mb_substr(trim((string)($config['app_release_summary'] ?? '')), 0, 1000);
+    $config['web_release_summary'] = mb_substr(trim((string)($config['web_release_summary'] ?? '')), 0, 1000);
     $config['app_title'] = mb_substr(trim((string)($config['app_title'] ?? $defaults['app_title'])) ?: $defaults['app_title'], 0, 120);
     $config['web_title'] = mb_substr(trim((string)($config['web_title'] ?? $defaults['web_title'])) ?: $defaults['web_title'], 0, 120);
     $config['app_message'] = mb_substr(trim((string)($config['app_message'] ?? $defaults['app_message'])) ?: $defaults['app_message'], 0, 600);
@@ -787,7 +787,7 @@ function wp_version_sync_disk_release(array $config): array {
     $diskAppVer = trim((string)($disk['app_version'] ?? ''));
     $diskWebVer = trim((string)($disk['web_version'] ?? $diskAppVer));
     $diskStamp  = wp_version_normalize_datetime($disk['build_timestamp'] ?? '') ?: wp_version_now_iso();
-    $diskSummary = mb_substr(trim((string)($disk['release_summary'] ?? '')), 0, 240);
+    $diskSummary = mb_substr(trim((string)($disk['release_summary'] ?? '')), 0, 1000);
     $diskType = wp_version_sanitize_release_type($disk['release_type'] ?? 'feature');
 
     $curAppVer = trim((string)($config['app_version'] ?? ''));

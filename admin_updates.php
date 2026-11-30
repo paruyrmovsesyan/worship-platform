@@ -2133,7 +2133,7 @@ $aiHasOpenai = !empty($aiConfig['openai_api_key']);
 
                 <div class="form-field" style="margin-bottom:0;">
                   <label for="app_release_summary"><?= __('Կարճ նկարագրություն') ?></label>
-                  <input id="app_release_summary" name="app_release_summary" maxlength="240" value="<?= htmlspecialchars((string)$releaseFormConfig['app_release_summary'], ENT_QUOTES) ?>" placeholder="<?= __('Օր.` Տեխնիկական բարելավումներ') ?>">
+                  <input id="app_release_summary" name="app_release_summary" maxlength="1000" value="<?= htmlspecialchars((string)$releaseFormConfig['app_release_summary'], ENT_QUOTES) ?>" placeholder="<?= __('Օր.` Տեխնիկական բարելավումներ') ?>">
                 </div>
                 <div class="form-field" style="margin-bottom:0;">
                   <label for="app_title"><?= __('Վերնագիր') ?></label>
@@ -2169,7 +2169,7 @@ $aiHasOpenai = !empty($aiConfig['openai_api_key']);
 
                 <div class="form-field" style="margin-bottom:0;">
                   <label for="web_release_summary"><?= __('Կարճ նկարագրություն') ?></label>
-                  <input id="web_release_summary" name="web_release_summary" maxlength="240" value="<?= htmlspecialchars((string)$releaseFormConfig['web_release_summary'], ENT_QUOTES) ?>" placeholder="<?= __('Օր.` Վիզուալ փոփոխություններ') ?>">
+                  <input id="web_release_summary" name="web_release_summary" maxlength="1000" value="<?= htmlspecialchars((string)$releaseFormConfig['web_release_summary'], ENT_QUOTES) ?>" placeholder="<?= __('Օր.` Վիզուալ փոփոխություններ') ?>">
                 </div>
                 <div class="form-field" style="margin-bottom:0;">
                   <label for="web_title"><?= __('Վերնագիր') ?></label>
