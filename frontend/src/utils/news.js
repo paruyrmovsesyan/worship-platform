@@ -3,6 +3,18 @@ import { API_BASE_URL } from './nativeConfig';
 const fallbackNewsByLanguage = {
   am: [
     {
+      id: 105,
+      slug: 'worship-platform-542-dual-chords-church-friends',
+      date: '2026-11-30 15:20:00',
+      published_at: '2026-11-30 15:20:00',
+      release_version: '5.4.2',
+      tag: 'Թարմացում',
+      title: 'Worship Platform 5.4.2՝ Ակորդ+Բառեր 4 ռեժիմ, նոր Եկեղեցի և Ընկերներ',
+      excerpt: 'Նոր 3-բաժնանոց Եկեղեցի և Համայնք, երգերի դիտման 4 հարմարվող ռեժիմ (ներառյալ Լողացող վահանակ), նորացված Ընկերներ էջ և սահուն swipe նավիգացիա։',
+      content: '5.4.2 թարմացումը բերում է ամբողջովին նոր, պարզ 3-բաժնանոց «Եկեղեցի և Համայնք» (Հոսք, Գրաֆիկ, Համայնք) անդամների ու ադմին կառավարմամբ, 4 հարմարվող Ակորդներ+Բառեր ցուցադրման ռեժիմ երգերի էջում (Բաժիններ, Բաժանված, Կողք-կողքի, Լողացող), նորացված Ընկերներ և Մուտք/Գրանցում էջեր, ինչպես նաև բջջային սահքի ու ցուցադրման համապարփակ ուղղումներ։',
+      image_url: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=1200',
+    },
+    {
       id: 104,
       slug: 'performance-liquid-glass-and-stability-541',
       date: '2026-11-23 01:00:00',
@@ -53,6 +65,18 @@ const fallbackNewsByLanguage = {
   ],
   en: [
     {
+      id: 105,
+      slug: 'worship-platform-542-dual-chords-church-friends',
+      date: '2026-11-30 15:20:00',
+      published_at: '2026-11-30 15:20:00',
+      release_version: '5.4.2',
+      tag: 'Update',
+      title: 'Worship Platform 5.4.2: 4 Dual Chord+Lyric Modes, Streamlined Church & Friends',
+      excerpt: 'Redesigned 3-tab Church & Community hub with member management, 4 adaptive Chords+Lyrics layouts (including Floating bar), refreshed Friends page, and smooth swipe navigation.',
+      content: 'Version 5.4.2 introduces a streamlined 3-tab Church & Community hub (Feed, Schedule, Church) with full member & admin management, 4 adaptive Chords+Lyrics view modes in SongView (Sections, Split, Side-by-Side, Floating), redesigned Friends & Auth pages, and comprehensive mobile scroll & layout fixes.',
+      image_url: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=1200',
+    },
+    {
       id: 104,
       slug: 'performance-liquid-glass-and-stability-541',
       date: '2026-11-23 01:00:00',
@@ -102,6 +126,18 @@ const fallbackNewsByLanguage = {
     },
   ],
   ru: [
+    {
+      id: 105,
+      slug: 'worship-platform-542-dual-chords-church-friends',
+      date: '2026-11-30 15:20:00',
+      published_at: '2026-11-30 15:20:00',
+      release_version: '5.4.2',
+      tag: 'Обновление',
+      title: 'Worship Platform 5.4.2: 4 режима Аккорды+Текст, новая Община и Друзья',
+      excerpt: 'Обновлённый 3-вкладочный раздел «Церковь и Община», 4 адаптивных режима Аккорды+Текст (включая плавающую панель), обновлённые Друзья и плавная swipe-навигация.',
+      content: 'Обновление 5.4.2 представляет упрощённый 3-вкладочный раздел «Церковь и Община» (Лента, Расписание, Община) с управлением участниками и админ-панелью, 4 адаптивных режима одновременного просмотра аккордов и текста, обновлённые страницы Друзей и входа, а также исправления прокрутки и вёрстки на мобильных устройствах.',
+      image_url: 'https://images.unsplash.com/photo-1511671782779-c97d3d27a1d4?auto=format&fit=crop&q=80&w=1200',
+    },
     {
       id: 104,
       slug: 'performance-liquid-glass-and-stability-541',
