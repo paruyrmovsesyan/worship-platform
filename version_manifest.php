@@ -39,3 +39,61 @@ echo json_encode([
     'blocked_os_list' => $config['blocked_os_list'] ?? [],
     'updated_at' => $config['updated_at'],
 ], JSON_UNESCAPED_UNICODE);
+
+// Auto-broadcast a once-per-version push notification whenever version.json's app_version increases
+// (works seamlessly for Git/CLI deploys without needing a manual click in admin_updates.php).
+try {
+    $rawVersionFile = __DIR__ . '/version.json';
+    $rawVersionData = is_file($rawVersionFile) ? json_decode((string)@file_get_contents($rawVersionFile), true) : null;
+    $releaseVersion = trim((string)($rawVersionData['app_version'] ?? $config['app_version'] ?? ''));
+    $releaseSummary = trim((string)($rawVersionData['release_summary'] ?? $config['app_release_summary'] ?? ''));
+
+    if ($releaseVersion !== '' && preg_match('/^\d+\.\d+(?:\.\d+)?$/', $releaseVersion)) {
+        $stateDir = __DIR__ . '/data';
+        if (!is_dir($stateDir)) {
+            @mkdir($stateDir, 0775, true);
+        }
+        $stateFile = $stateDir . '/last_notified_release.json';
+        $lockFp = @fopen($stateFile . '.lock', 'c+');
+        if ($lockFp && @flock($lockFp, LOCK_EX | LOCK_NB)) {
+            $state = is_file($stateFile) ? json_decode((string)@file_get_contents($stateFile), true) : null;
+            $lastNotified = is_array($state) ? trim((string)($state['app_version'] ?? '')) : '';
+
+            if ($lastNotified === '' || version_compare($releaseVersion, $lastNotified, '>')) {
+                // Record immediately under lock so concurrent requests never double-send
+                @file_put_contents($stateFile, json_encode([
+                    'app_version' => $releaseVersion,
+                    'notified_at' => date('c'),
+                ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT));
+
+                // Flush HTTP response first so client manifest polling has zero latency
+                if (function_exists('fastcgi_finish_request')) {
+                    @fastcgi_finish_request();
+                }
+
+                if (is_file(__DIR__ . '/push_service.php')) {
+                    require_once __DIR__ . '/push_service.php';
+                    if (function_exists('wp_push_send_notification')) {
+                        $body = $releaseSummary !== ''
+                            ? mb_substr($releaseSummary, 0, 220)
+                            : 'Հասանելի է Worship Platform-ի նոր տարբերակը՝ բարելավումներով և ուղղումներով։';
+                        wp_push_send_notification([
+                            'title' => "Նոր թարմացում • Worship Platform {$releaseVersion}",
+                            'body' => $body,
+                            'url' => '/news',
+                            'tag' => 'wp-release-' . $releaseVersion,
+                            'type' => 'release',
+                            'actor' => 'auto-release',
+                        ]);
+                    }
+                }
+            }
+            @flock($lockFp, LOCK_UN);
+            @fclose($lockFp);
+        } elseif ($lockFp) {
+            @fclose($lockFp);
+        }
+    }
+} catch (Throwable $e) {
+    // Never interrupt version_manifest.php JSON response
+}
