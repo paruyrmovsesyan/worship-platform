@@ -265,186 +265,242 @@ try {
     }
 
     // 5. PUSH SUBSCRIPTIONS
-    $pushFilter = "is_active = 1 AND permission_state = 'granted' AND TRIM(endpoint) <> ''";
-    $rPush = $conn->query("SHOW TABLES LIKE 'push_subscriptions'");
-    $hasPushTbl = ($rPush && $rPush->num_rows > 0);
-    if ($hasPushTbl) {
-        $r2 = $conn->query("SELECT COUNT(*), SUM(IF(device_scope='main', 1, 0)), SUM(IF(device_scope='admin', 1, 0)) FROM push_subscriptions WHERE $pushFilter");
-        if ($r2 && $row = $r2->fetch_row()) {
-            $totalPushSubs = (int)($row[0] ?? 0);
-            $mainPushSubs  = (int)($row[1] ?? 0);
-            $adminPushSubs = (int)($row[2] ?? 0);
-        }
-    }
+    $pushFilter = "1=1";
+    $hasPushTbl = false;
+    $hasPushCreatedAt = false;
+    try {
+        $rPush = $conn->query("SHOW TABLES LIKE 'push_subscriptions'");
+        $hasPushTbl = ($rPush && $rPush->num_rows > 0);
+        if ($hasPushTbl) {
+            $pushCols = [];
+            $pcRes = $conn->query("SHOW COLUMNS FROM push_subscriptions");
+            if ($pcRes) {
+                while ($pc = $pcRes->fetch_assoc()) $pushCols[$pc['Field']] = true;
+            }
+            $hasPushCreatedAt = !empty($pushCols['created_at']);
+            $conds = [];
+            if (!empty($pushCols['is_active'])) $conds[] = "is_active = 1";
+            if (!empty($pushCols['permission_state'])) $conds[] = "permission_state = 'granted'";
+            if (!empty($pushCols['endpoint'])) $conds[] = "TRIM(COALESCE(endpoint, '')) <> ''";
+            $pushFilter = !empty($conds) ? implode(' AND ', $conds) : '1=1';
 
-    // 6. FAVORITES (Support user_favorites, favorites, favoritesuser cleanly)
-    $favTable = '';
-    foreach (['user_favorites', 'favorites', 'favoritesuser'] as $candidateFavTbl) {
-        $chkFav = $conn->query("SHOW TABLES LIKE '{$candidateFavTbl}'");
-        if ($chkFav && $chkFav->num_rows > 0) {
-            $cntR = $conn->query("SELECT COUNT(*) FROM `{$candidateFavTbl}`");
-            $cntVal = $cntR ? (int)($cntR->fetch_row()[0] ?? 0) : 0;
-            if ($favTable === '' || $cntVal > 0) {
-                $favTable = $candidateFavTbl;
-                if ($cntVal > 0) break;
+            if (!empty($pushCols['device_scope'])) {
+                $r2 = $conn->query("SELECT COUNT(*), COALESCE(SUM(IF(device_scope='main', 1, 0)), 0), COALESCE(SUM(IF(device_scope='admin', 1, 0)), 0) FROM push_subscriptions WHERE $pushFilter");
+                if ($r2 && $row = $r2->fetch_row()) {
+                    $totalPushSubs = (int)($row[0] ?? 0);
+                    $mainPushSubs  = (int)($row[1] ?? 0);
+                    $adminPushSubs = (int)($row[2] ?? 0);
+                }
+            } else {
+                $r2 = $conn->query("SELECT COUNT(*) FROM push_subscriptions WHERE $pushFilter");
+                if ($r2 && $row = $r2->fetch_row()) {
+                    $totalPushSubs = (int)($row[0] ?? 0);
+                    $mainPushSubs  = $totalPushSubs;
+                }
             }
         }
-    }
+    } catch (Throwable $_) {}
+
+    // 6. FAVORITES (Support user_favorites, favorites, favoritesuser cleanly + ONLY_FULL_GROUP_BY safe)
+    $favTable = '';
     $hasFavCreatedAt = false;
-    if ($favTable !== '') {
-        $r2 = $conn->query("SELECT COUNT(*) FROM `{$favTable}`");
-        if ($r2) { $totalFavorites = (int)($r2->fetch_row()[0] ?? 0); }
+    try {
+        foreach (['user_favorites', 'favorites', 'favoritesuser'] as $candidateFavTbl) {
+            $chkFav = $conn->query("SHOW TABLES LIKE '{$candidateFavTbl}'");
+            if ($chkFav && $chkFav->num_rows > 0) {
+                $cntR = $conn->query("SELECT COUNT(*) FROM `{$candidateFavTbl}`");
+                $cntVal = $cntR ? (int)($cntR->fetch_row()[0] ?? 0) : 0;
+                if ($favTable === '' || $cntVal > 0) {
+                    $favTable = $candidateFavTbl;
+                    if ($cntVal > 0) break;
+                }
+            }
+        }
+        if ($favTable !== '') {
+            $r2 = $conn->query("SELECT COUNT(*) FROM `{$favTable}`");
+            if ($r2) { $totalFavorites = (int)($r2->fetch_row()[0] ?? 0); }
 
-        $chkFavCol = $conn->query("SHOW COLUMNS FROM `{$favTable}` LIKE 'created_at'");
-        $hasFavCreatedAt = ($chkFavCol && $chkFavCol->num_rows > 0);
+            $chkFavCol = $conn->query("SHOW COLUMNS FROM `{$favTable}` LIKE 'created_at'");
+            $hasFavCreatedAt = ($chkFavCol && $chkFavCol->num_rows > 0);
 
-        $r2 = $conn->query("
-            SELECT s.id, s.title, s.artist, COUNT(DISTINCT f.user_id) AS favs 
-            FROM `{$favTable}` f 
-            JOIN songs s ON f.song_id = s.id 
-            WHERE f.song_id > 0 $songPubAnd
-            GROUP BY f.song_id 
-            ORDER BY favs DESC, s.id DESC LIMIT 10
-        ");
-        if ($r2) { while($row = $r2->fetch_assoc()) { $topFavorites[] = $row; } }
-    }
+            $r2 = $conn->query("
+                SELECT s.id, s.title, s.artist, COUNT(DISTINCT f.user_id) AS favs 
+                FROM `{$favTable}` f 
+                JOIN songs s ON f.song_id = s.id 
+                WHERE f.song_id > 0 $songPubAnd
+                GROUP BY s.id, s.title, s.artist 
+                ORDER BY favs DESC, s.id DESC LIMIT 10
+            ");
+            if ($r2) { while($row = $r2->fetch_assoc()) { $topFavorites[] = $row; } }
+        }
+    } catch (Throwable $_) {}
 
     // 7. SETLISTS & CHATS
-    $r = $conn->query("SHOW TABLES LIKE 'setlists'");
-    if ($r && $r->num_rows > 0) {
-        $r2 = $conn->query("SELECT COUNT(*) FROM setlists"); if($r2){ $row=$r2->fetch_row(); $totalSetlists=(int)($row[0]??0); }
-    }
-    $rChats = $conn->query("SHOW TABLES LIKE 'chats'");
-    if ($rChats && $rChats->num_rows > 0) {
-        $r2 = $conn->query("SELECT COUNT(*) FROM chats"); if($r2){ $totalChats=(int)($r2->fetch_row()[0]??0); }
-    }
+    try {
+        $r = $conn->query("SHOW TABLES LIKE 'setlists'");
+        if ($r && $r->num_rows > 0) {
+            $r2 = $conn->query("SELECT COUNT(*) FROM setlists"); if($r2){ $row=$r2->fetch_row(); $totalSetlists=(int)($row[0]??0); }
+        }
+    } catch (Throwable $_) {}
+    try {
+        $rChats = $conn->query("SHOW TABLES LIKE 'chats'");
+        if ($rChats && $rChats->num_rows > 0) {
+            $r2 = $conn->query("SELECT COUNT(*) FROM chats"); if($r2){ $totalChats=(int)($r2->fetch_row()[0]??0); }
+        }
+    } catch (Throwable $_) {}
 
     // 8. FRIENDS & MODERATION
-    $rFriendsTbl = $conn->query("SHOW TABLES LIKE 'friends'");
-    $hasFriendsTbl = ($rFriendsTbl && $rFriendsTbl->num_rows > 0);
-    if ($hasFriendsTbl) {
-        $r2 = $conn->query("SELECT COUNT(*), SUM(IF(status='pending', 1, 0)) FROM friends");
-        if ($r2) { $row = $r2->fetch_row(); $totalFriends = (int)($row[0] ?? 0); $pendingFriends = (int)($row[1] ?? 0); }
-    }
-    $r = $conn->query("SHOW TABLES LIKE 'song_change_requests'");
-    if ($r && $r->num_rows > 0) {
-        $r2 = $conn->query("SELECT COUNT(*), SUM(IF(status='pending', 1, 0)) FROM song_change_requests");
-        if($r2){ $row=$r2->fetch_row(); $totalRequests=(int)($row[0]??0); $pendingRequests=(int)($row[1]??0); }
-    }
+    $hasFriendsTbl = false;
+    try {
+        $rFriendsTbl = $conn->query("SHOW TABLES LIKE 'friends'");
+        $hasFriendsTbl = ($rFriendsTbl && $rFriendsTbl->num_rows > 0);
+        if ($hasFriendsTbl) {
+            $r2 = $conn->query("SELECT COUNT(*), COALESCE(SUM(IF(status='pending', 1, 0)), 0) FROM friends");
+            if ($r2) { $row = $r2->fetch_row(); $totalFriends = (int)($row[0] ?? 0); $pendingFriends = (int)($row[1] ?? 0); }
+        }
+    } catch (Throwable $_) {}
+    try {
+        $r = $conn->query("SHOW TABLES LIKE 'song_change_requests'");
+        if ($r && $r->num_rows > 0) {
+            $r2 = $conn->query("SELECT COUNT(*), COALESCE(SUM(IF(status='pending', 1, 0)), 0) FROM song_change_requests");
+            if($r2){ $row=$r2->fetch_row(); $totalRequests=(int)($row[0]??0); $pendingRequests=(int)($row[1]??0); }
+        }
+    } catch (Throwable $_) {}
 
     // 9. NEWS ARTICLES
-    $rNews = $conn->query("SHOW TABLES LIKE 'news_articles'");
-    if ($rNews && $rNews->num_rows > 0) {
-        $r2 = $conn->query("SELECT COUNT(*) FROM news_articles"); if($r2){ $totalNews=(int)($r2->fetch_row()[0]??0); }
-    }
+    $hasNewsTbl = false;
+    try {
+        $rNews = $conn->query("SHOW TABLES LIKE 'news_articles'");
+        $hasNewsTbl = ($rNews && $rNews->num_rows > 0);
+        if ($hasNewsTbl) {
+            $r2 = $conn->query("SELECT COUNT(*) FROM news_articles"); if($r2){ $totalNews=(int)($r2->fetch_row()[0]??0); }
+        }
+    } catch (Throwable $_) {}
 
     // 10. PERIOD-SPECIFIC COUNTS & BENCHMARKS
     if ($period !== 'all') {
-        // Songs
-        $r = $conn->query("SELECT COUNT(*) FROM songs $whereCreated $songPubAnd"); if($r){ $periodNewSongs=(int)($r->fetch_row()[0]??0); }
-        $r = $conn->query("SELECT COUNT(*) FROM songs $wherePrevCreated $songPubAnd"); if($r){ $periodPrevSongs=(int)($r->fetch_row()[0]??0); }
-
-        // Users
-        $r = $conn->query("SELECT COUNT(*) FROM users $whereCreated"); if($r){ $periodNewUsers=(int)($r->fetch_row()[0]??0); }
-        $r = $conn->query("SELECT COUNT(*) FROM users $wherePrevCreated"); if($r){ $periodPrevUsers=(int)($r->fetch_row()[0]??0); }
-
-        // Installs (PWA + Native mobile_devices)
-        $rInstTbl = $conn->query("SHOW TABLES LIKE 'install_stats'");
-        if ($rInstTbl && $rInstTbl->num_rows > 0) {
-            $whereInst = str_replace('created_at', 'installed_at', $whereCreated);
-            $wherePrevInst = str_replace('created_at', 'installed_at', $wherePrevCreated);
-            $r = $conn->query("SELECT COUNT(DISTINCT COALESCE(NULLIF(device_signature, ''), device_id)) FROM install_stats $whereInst"); if($r){ $periodNewInstalls += (int)($r->fetch_row()[0]??0); }
-            $r = $conn->query("SELECT COUNT(DISTINCT COALESCE(NULLIF(device_signature, ''), device_id)) FROM install_stats $wherePrevInst"); if($r){ $periodPrevInstalls += (int)($r->fetch_row()[0]??0); }
-        }
-        if ($hasMobDevTbl) {
-            $whereMob = str_replace('created_at', 'first_seen', $whereCreated);
-            $wherePrevMob = str_replace('created_at', 'first_seen', $wherePrevCreated);
-            $r = $conn->query("SELECT COUNT(*) FROM mobile_devices $whereMob"); if($r){ $periodNewInstalls += (int)($r->fetch_row()[0]??0); }
-            $r = $conn->query("SELECT COUNT(*) FROM mobile_devices $wherePrevMob"); if($r){ $periodPrevInstalls += (int)($r->fetch_row()[0]??0); }
-        }
-
-        // Push Subs
-        if ($hasPushTbl) {
-            $wherePush = $whereCreated ? "$whereCreated AND $pushFilter" : "WHERE $pushFilter";
-            $wherePrevPush = $wherePrevCreated ? "$wherePrevCreated AND $pushFilter" : "WHERE $pushFilter";
-            $r = $conn->query("SELECT COUNT(*) FROM push_subscriptions $wherePush"); if($r){ $periodNewPushSubs=(int)($r->fetch_row()[0]??0); }
-            $r = $conn->query("SELECT COUNT(*) FROM push_subscriptions $wherePrevPush"); if($r){ $periodPrevPushSubs=(int)($r->fetch_row()[0]??0); }
-        }
-
-        // Favorites
-        if ($favTable !== '' && $hasFavCreatedAt) {
-            $r = $conn->query("SELECT COUNT(*) FROM `{$favTable}` $whereCreated"); if($r){ $periodNewFavorites=(int)($r->fetch_row()[0]??0); }
-            $r = $conn->query("SELECT COUNT(*) FROM `{$favTable}` $wherePrevCreated"); if($r){ $periodPrevFavorites=(int)($r->fetch_row()[0]??0); }
-        }
-
-        // Friends
-        if ($hasFriendsTbl) {
-            $r = $conn->query("SELECT COUNT(*) FROM friends $whereCreated"); if($r){ $periodNewFriends=(int)($r->fetch_row()[0]??0); }
-            $r = $conn->query("SELECT COUNT(*) FROM friends $wherePrevCreated"); if($r){ $periodPrevFriends=(int)($r->fetch_row()[0]??0); }
-        }
+        try {
+            $r = $conn->query("SELECT COUNT(*) FROM songs $whereCreated $songPubAnd"); if($r){ $periodNewSongs=(int)($r->fetch_row()[0]??0); }
+            $r = $conn->query("SELECT COUNT(*) FROM songs $wherePrevCreated $songPubAnd"); if($r){ $periodPrevSongs=(int)($r->fetch_row()[0]??0); }
+        } catch (Throwable $_) {}
+        try {
+            $r = $conn->query("SELECT COUNT(*) FROM users $whereCreated"); if($r){ $periodNewUsers=(int)($r->fetch_row()[0]??0); }
+            $r = $conn->query("SELECT COUNT(*) FROM users $wherePrevCreated"); if($r){ $periodPrevUsers=(int)($r->fetch_row()[0]??0); }
+        } catch (Throwable $_) {}
+        try {
+            $rInstTbl = $conn->query("SHOW TABLES LIKE 'install_stats'");
+            if ($rInstTbl && $rInstTbl->num_rows > 0) {
+                $whereInst = str_replace('created_at', 'installed_at', $whereCreated);
+                $wherePrevInst = str_replace('created_at', 'installed_at', $wherePrevCreated);
+                $r = $conn->query("SELECT COUNT(DISTINCT COALESCE(NULLIF(device_signature, ''), device_id)) FROM install_stats $whereInst"); if($r){ $periodNewInstalls += (int)($r->fetch_row()[0]??0); }
+                $r = $conn->query("SELECT COUNT(DISTINCT COALESCE(NULLIF(device_signature, ''), device_id)) FROM install_stats $wherePrevInst"); if($r){ $periodPrevInstalls += (int)($r->fetch_row()[0]??0); }
+            }
+            if ($hasMobDevTbl) {
+                $whereMob = str_replace('created_at', 'first_seen', $whereCreated);
+                $wherePrevMob = str_replace('created_at', 'first_seen', $wherePrevCreated);
+                $r = $conn->query("SELECT COUNT(*) FROM mobile_devices $whereMob"); if($r){ $periodNewInstalls += (int)($r->fetch_row()[0]??0); }
+                $r = $conn->query("SELECT COUNT(*) FROM mobile_devices $wherePrevMob"); if($r){ $periodPrevInstalls += (int)($r->fetch_row()[0]??0); }
+            }
+        } catch (Throwable $_) {}
+        try {
+            if ($hasPushTbl && $hasPushCreatedAt) {
+                $wherePush = $whereCreated ? "$whereCreated AND $pushFilter" : "WHERE $pushFilter";
+                $wherePrevPush = $wherePrevCreated ? "$wherePrevCreated AND $pushFilter" : "WHERE $pushFilter";
+                $r = $conn->query("SELECT COUNT(*) FROM push_subscriptions $wherePush"); if($r){ $periodNewPushSubs=(int)($r->fetch_row()[0]??0); }
+                $r = $conn->query("SELECT COUNT(*) FROM push_subscriptions $wherePrevPush"); if($r){ $periodPrevPushSubs=(int)($r->fetch_row()[0]??0); }
+            }
+        } catch (Throwable $_) {}
+        try {
+            if ($favTable !== '' && $hasFavCreatedAt) {
+                $r = $conn->query("SELECT COUNT(*) FROM `{$favTable}` $whereCreated"); if($r){ $periodNewFavorites=(int)($r->fetch_row()[0]??0); }
+                $r = $conn->query("SELECT COUNT(*) FROM `{$favTable}` $wherePrevCreated"); if($r){ $periodPrevFavorites=(int)($r->fetch_row()[0]??0); }
+            }
+        } catch (Throwable $_) {}
+        try {
+            if ($hasFriendsTbl) {
+                $r = $conn->query("SELECT COUNT(*) FROM friends $whereCreated"); if($r){ $periodNewFriends=(int)($r->fetch_row()[0]??0); }
+                $r = $conn->query("SELECT COUNT(*) FROM friends $wherePrevCreated"); if($r){ $periodPrevFriends=(int)($r->fetch_row()[0]??0); }
+            }
+        } catch (Throwable $_) {}
     }
 
-    // Recent songs (filtered by period)
-    $r = $conn->query("SELECT id, title, artist, created_at FROM songs $whereCreated ORDER BY id DESC LIMIT 10");
-    if ($r) { while($row=$r->fetch_assoc()) { $recentSongs[] = $row; } }
+    // Recent songs (filtered by period, excluding drafts)
+    try {
+        $recentSongWhere = $whereCreated !== '' ? "$whereCreated $songPubAnd" : $songPubWhere;
+        $r = $conn->query("SELECT id, title, artist, created_at FROM songs $recentSongWhere ORDER BY id DESC LIMIT 10");
+        if ($r) { while($row=$r->fetch_assoc()) { $recentSongs[] = $row; } }
+    } catch (Throwable $_) {}
 
-    // Top artists by song count (filtered by period)
-    $r = $conn->query("SELECT artist, COUNT(*) AS cnt FROM songs WHERE artist IS NOT NULL AND TRIM(artist) != '' $andCreated GROUP BY artist ORDER BY cnt DESC LIMIT 10");
-    if ($r) { while($row=$r->fetch_assoc()) { $topArtists[] = $row; } }
+    // Top artists by song count (filtered by period, excluding drafts)
+    try {
+        $r = $conn->query("SELECT artist, COUNT(*) AS cnt FROM songs WHERE artist IS NOT NULL AND TRIM(artist) != '' $songPubAnd $andCreated GROUP BY artist ORDER BY cnt DESC LIMIT 10");
+        if ($r) { while($row=$r->fetch_assoc()) { $topArtists[] = $row; } }
+    } catch (Throwable $_) {}
 
-    // Recent users (filtered by period)
-    $r = $conn->query("SELECT id, name, username, email, role, created_at FROM users $whereCreated ORDER BY id DESC LIMIT 10");
-    if ($r) { while($row=$r->fetch_assoc()) { $recentUsers[] = $row; } }
+    // Recent users (filtered by period, schema-safe)
+    try {
+        $r = $conn->query("SELECT * FROM users $whereCreated ORDER BY id DESC LIMIT 10");
+        if ($r) { while($row=$r->fetch_assoc()) { $recentUsers[] = $row; } }
+    } catch (Throwable $_) {}
 
-    // Top Viewed Songs (filtered by period)
-    $r = $conn->query("SHOW TABLES LIKE 'recent_views'");
-    if ($r && $r->num_rows > 0) {
-        $r2 = $conn->query("
-            SELECT s.id, s.title, s.artist, COUNT(v.song_id) as views 
-            FROM recent_views v 
-            JOIN songs s ON v.song_id = s.id 
-            $whereViewed
-            GROUP BY v.song_id 
-            ORDER BY views DESC LIMIT 10
-        ");
-        if ($r2) { while($row=$r2->fetch_assoc()) { $topViews[] = $row; } }
-    }
+    // Top Viewed Songs (filtered by period, ONLY_FULL_GROUP_BY safe)
+    try {
+        $r = $conn->query("SHOW TABLES LIKE 'recent_views'");
+        if ($r && $r->num_rows > 0) {
+            $viewWhere = $whereViewed !== '' ? "$whereViewed $songPubAnd" : ($songPubWhere !== '' ? str_replace('status', 's.status', $songPubWhere) : '');
+            $r2 = $conn->query("
+                SELECT s.id, s.title, s.artist, COUNT(v.song_id) AS views 
+                FROM recent_views v 
+                JOIN songs s ON v.song_id = s.id 
+                $viewWhere
+                GROUP BY s.id, s.title, s.artist 
+                ORDER BY views DESC LIMIT 10
+            ");
+            if ($r2) { while($row=$r2->fetch_assoc()) { $topViews[] = $row; } }
+        }
+    } catch (Throwable $_) {}
 
     // Recent Push Campaigns (filtered by period)
-    $r = $conn->query("SHOW TABLES LIKE 'push_history'");
-    if ($r && $r->num_rows > 0) {
-        $r2 = $conn->query("SELECT id, title, body, devices_count, at FROM push_history $whereAt ORDER BY at DESC LIMIT 8");
-        if ($r2) { while ($row = $r2->fetch_assoc()) { $recentPush[] = $row; } }
-    }
+    try {
+        $r = $conn->query("SHOW TABLES LIKE 'push_history'");
+        if ($r && $r->num_rows > 0) {
+            $r2 = $conn->query("SELECT id, title, body, devices_count, at FROM push_history $whereAt ORDER BY at DESC LIMIT 8");
+            if ($r2) { while ($row = $r2->fetch_assoc()) { $recentPush[] = $row; } }
+        }
+    } catch (Throwable $_) {}
 
     // Unified Notifications & Events History
-    $r = $conn->query("SELECT id, title, artist, created_at FROM songs ORDER BY id DESC LIMIT 12");
-    if ($r) {
-        while ($row = $r->fetch_assoc()) {
-            $allNotificationsHistory[] = [
-                'type'    => 'song',
-                'badge'   => '🎵 Նոր Երգ',
-                'title'   => $row['title'] ?? 'Untitled',
-                'sub'     => $row['artist'] ?? '',
-                'time'    => $row['created_at'] ?? '',
-                'link'    => '/songs.php'
-            ];
+    try {
+        $r = $conn->query("SELECT id, title, artist, created_at FROM songs $songPubWhere ORDER BY id DESC LIMIT 12");
+        if ($r) {
+            while ($row = $r->fetch_assoc()) {
+                $allNotificationsHistory[] = [
+                    'type'    => 'song',
+                    'badge'   => '🎵 Նոր Երգ',
+                    'title'   => $row['title'] ?? 'Untitled',
+                    'sub'     => $row['artist'] ?? '',
+                    'time'    => $row['created_at'] ?? '',
+                    'link'    => '/songs.php'
+                ];
+            }
         }
-    }
+    } catch (Throwable $_) {}
 
-    $r = $conn->query("SELECT id, name, username, email, created_at FROM users ORDER BY id DESC LIMIT 12");
-    if ($r) {
-        while ($row = $r->fetch_assoc()) {
-            $allNotificationsHistory[] = [
-                'type'    => 'user',
-                'badge'   => '👤 Նոր Օգտատեր',
-                'title'   => $row['name'] ?: ($row['username'] ?: ($row['email'] ?? 'User')),
-                'sub'     => $row['email'] ?? '',
-                'time'    => $row['created_at'] ?? '',
-                'link'    => '/admin_clients.php'
-            ];
+    try {
+        $r = $conn->query("SELECT * FROM users ORDER BY id DESC LIMIT 12");
+        if ($r) {
+            while ($row = $r->fetch_assoc()) {
+                $allNotificationsHistory[] = [
+                    'type'    => 'user',
+                    'badge'   => '👤 Նոր Օգտատեր',
+                    'title'   => ($row['name'] ?? '') ?: (($row['username'] ?? '') ?: ($row['email'] ?? 'User')),
+                    'sub'     => $row['email'] ?? '',
+                    'time'    => $row['created_at'] ?? '',
+                    'link'    => '/admin_clients.php'
+                ];
+            }
         }
-    }
+    } catch (Throwable $_) {}
 
     if (!empty($recentPush)) {
         foreach ($recentPush as $row) {
@@ -459,42 +515,44 @@ try {
         }
     }
 
-    $rReq = $conn->query("SHOW TABLES LIKE 'song_change_requests'");
-    if ($rReq && $rReq->num_rows > 0) {
-        $r2 = $conn->query("SELECT id, title, created_at FROM song_change_requests ORDER BY id DESC LIMIT 10");
-        if ($r2) {
-            while ($row = $r2->fetch_assoc()) {
-                $allNotificationsHistory[] = [
-                    'type'    => 'request',
-                    'badge'   => '⚠️ Հայտ',
-                    'title'   => $row['title'] ?? 'Song edit request',
-                    'sub'     => __('Մոդերացիայի ենթակա հայտ'),
-                    'time'    => $row['created_at'] ?? '',
-                    'link'    => '/admin_messages.php'
-                ];
+    try {
+        $rReq = $conn->query("SHOW TABLES LIKE 'song_change_requests'");
+        if ($rReq && $rReq->num_rows > 0) {
+            $r2 = $conn->query("SELECT id, title, created_at FROM song_change_requests ORDER BY id DESC LIMIT 10");
+            if ($r2) {
+                while ($row = $r2->fetch_assoc()) {
+                    $allNotificationsHistory[] = [
+                        'type'    => 'request',
+                        'badge'   => '⚠️ Հայտ',
+                        'title'   => $row['title'] ?? 'Song edit request',
+                        'sub'     => __('Մոդերացիայի ենթակա հայտ'),
+                        'time'    => $row['created_at'] ?? '',
+                        'link'    => '/admin_messages.php'
+                    ];
+                }
             }
         }
-    }
+    } catch (Throwable $_) {}
 
-    if ($rNews && $rNews->num_rows > 0) {
-        $r2 = $conn->query("SELECT id, title_hy, release_version, published_at, created_at FROM news_articles ORDER BY id DESC LIMIT 10");
-        if ($r2) {
-            while ($row = $r2->fetch_assoc()) {
-                $allNotificationsHistory[] = [
-                    'type'    => 'news',
-                    'badge'   => '📰 Նորություն',
-                    'title'   => $row['title_hy'] ?? 'Նորություն',
-                    'sub'     => $row['release_version'] ? __('Թողարկում՝') . ' ' . $row['release_version'] : __('Հրապարակված հոդված'),
-                    'time'    => $row['published_at'] ?? $row['created_at'] ?? '',
-                    'link'    => '/admin_news.php'
-                ];
+    try {
+        if ($hasNewsTbl) {
+            $r2 = $conn->query("SELECT * FROM news_articles ORDER BY id DESC LIMIT 10");
+            if ($r2) {
+                while ($row = $r2->fetch_assoc()) {
+                    $allNotificationsHistory[] = [
+                        'type'    => 'news',
+                        'badge'   => '📰 Նորություն',
+                        'title'   => $row['title_hy'] ?? ($row['title'] ?? 'Նորություն'),
+                        'sub'     => !empty($row['release_version']) ? __('Թողարկում՝') . ' ' . $row['release_version'] : __('Հրապարակված հոդված'),
+                        'time'    => $row['published_at'] ?? ($row['created_at'] ?? ''),
+                        'link'    => '/admin_news.php'
+                    ];
+                }
             }
         }
-    }
+    } catch (Throwable $_) {}
 
     usort($allNotificationsHistory, fn($a, $b) => strcmp((string)$b['time'], (string)$a['time']));
-
-    $conn->close();
 } catch (Throwable $e) {
     $dbOk = false;
 }
@@ -752,7 +810,7 @@ $searchPlaceholder = 'Search stats...';
       <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 24px; margin-bottom: 32px;">
         
         <!-- Widget 1: Engagement & Active Users -->
-        <div class="card" style="padding: 24px; border-radius: 16px; background: white; border: 1px solid var(--line); box-shadow: var(--shadow-sm);">
+        <div class="card" style="padding: 24px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-sm);">
           <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); padding-bottom:14px; margin-bottom:18px;">
             <h3 style="font-size:16px; font-weight:700; margin:0; display:flex; align-items:center; gap:8px;">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" stroke-width="2.2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"></path></svg>
@@ -810,7 +868,7 @@ $searchPlaceholder = 'Search stats...';
         </div>
 
         <!-- Widget 2: Content Quality & Ecosystem Richness -->
-        <div class="card" style="padding: 24px; border-radius: 16px; background: white; border: 1px solid var(--line); box-shadow: var(--shadow-sm);">
+        <div class="card" style="padding: 24px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-sm);">
           <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--line); padding-bottom:14px; margin-bottom:18px;">
             <h3 style="font-size:16px; font-weight:700; margin:0; display:flex; align-items:center; gap:8px;">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#7d40ff" stroke-width="2.2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
