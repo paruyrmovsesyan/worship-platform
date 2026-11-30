@@ -20,7 +20,7 @@ if (isset($_GET['lang']) && in_array($_GET['lang'], ['hy','ru','en'])) {
 $totalSongs = $totalUsers = $totalSetlists = $totalFavorites = $totalFriends = $pendingFriends = 0;
 $lyricsCount = $chordsCount = $totalRequests = $pendingRequests = 0;
 $totalPushSubs = $mainPushSubs = $adminPushSubs = 0;
-$totalInstalls = $mainInstalls = $adminInstalls = 0;
+$totalInstalls = $mainInstalls = $adminInstalls = $nativeInstalls = 0;
 $totalChats = $totalNews = 0;
 
 $periodNewSongs = $periodPrevSongs = 0;
@@ -169,7 +169,7 @@ try {
     if ($hasSessTbl) {
         $audienceUnions[] = "
             SELECT
-                CONCAT('user:', s.user_id) AS identity_key,
+                CONVERT(CONCAT('user:', s.user_id) USING utf8mb4) COLLATE utf8mb4_general_ci AS identity_key,
                 s.last_used_at AS last_seen,
                 CASE WHEN s.last_used_at >= DATE_SUB(NOW(), INTERVAL 2 MINUTE) THEN 1 ELSE 0 END AS is_current
             FROM user_sessions s
@@ -179,10 +179,10 @@ try {
     if ($hasWebTbl) {
         $audienceUnions[] = "
             SELECT
-                CASE
+                CONVERT(CASE
                     WHEN user_id IS NOT NULL AND user_id > 0 THEN CONCAT('user:', user_id)
                     ELSE CONCAT('device:', COALESCE(NULLIF(device_key, ''), visitor_key))
-                END AS identity_key,
+                END USING utf8mb4) COLLATE utf8mb4_general_ci AS identity_key,
                 last_seen,
                 CASE WHEN last_seen >= DATE_SUB(NOW(), INTERVAL 2 MINUTE) AND is_active = 1 THEN 1 ELSE 0 END AS is_current
             FROM web_activity
@@ -192,10 +192,10 @@ try {
     if ($hasMobDevTbl) {
         $audienceUnions[] = "
             SELECT
-                CASE
+                CONVERT(CASE
                     WHEN user_id IS NOT NULL AND user_id > 0 THEN CONCAT('user:', user_id)
                     ELSE CONCAT('mob:', device_id)
-                END AS identity_key,
+                END USING utf8mb4) COLLATE utf8mb4_general_ci AS identity_key,
                 last_seen,
                 CASE WHEN last_seen >= DATE_SUB(NOW(), INTERVAL 2 MINUTE) THEN 1 ELSE 0 END AS is_current
             FROM mobile_devices
@@ -204,34 +204,38 @@ try {
     }
 
     if (!empty($audienceUnions)) {
-        $sqlAudience = "
-            SELECT
-                COALESCE(SUM(currently_active = 1), 0) AS online_now,
-                COALESCE(SUM(last_seen >= DATE_SUB(NOW(), INTERVAL 24 HOUR)), 0) AS active_24h,
-                COALESCE(SUM(last_seen >= DATE_SUB(NOW(), INTERVAL 7 DAY)), 0) AS active_7d,
-                COALESCE(SUM(last_seen >= DATE_SUB(NOW(), INTERVAL 30 DAY)), 0) AS active_30d
-            FROM (
+        try {
+            $sqlAudience = "
                 SELECT
-                    identity_key,
-                    MAX(last_seen) AS last_seen,
-                    MAX(is_current) AS currently_active
-                FROM (" . implode(" UNION ALL ", $audienceUnions) . ") activity_rows
-                WHERE identity_key IS NOT NULL AND identity_key <> ''
-                GROUP BY identity_key
-            ) unique_activity
-        ";
-        $resAud = $conn->query($sqlAudience);
-        if ($resAud && $rowAud = $resAud->fetch_assoc()) {
-            $activeUsersOnline = (int)($rowAud['online_now'] ?? 0);
-            $activeUsers24h    = (int)($rowAud['active_24h'] ?? 0);
-            $activeUsers7d     = (int)($rowAud['active_7d'] ?? 0);
-            $activeUsers30d    = (int)($rowAud['active_30d'] ?? 0);
-        }
+                    COALESCE(SUM(currently_active = 1), 0) AS online_now,
+                    COALESCE(SUM(last_seen >= DATE_SUB(NOW(), INTERVAL 24 HOUR)), 0) AS active_24h,
+                    COALESCE(SUM(last_seen >= DATE_SUB(NOW(), INTERVAL 7 DAY)), 0) AS active_7d,
+                    COALESCE(SUM(last_seen >= DATE_SUB(NOW(), INTERVAL 30 DAY)), 0) AS active_30d
+                FROM (
+                    SELECT
+                        identity_key,
+                        MAX(last_seen) AS last_seen,
+                        MAX(is_current) AS currently_active
+                    FROM (" . implode(" UNION ALL ", $audienceUnions) . ") activity_rows
+                    WHERE identity_key IS NOT NULL AND identity_key <> ''
+                    GROUP BY identity_key
+                ) unique_activity
+            ";
+            $resAud = $conn->query($sqlAudience);
+            if ($resAud && $rowAud = $resAud->fetch_assoc()) {
+                $activeUsersOnline = (int)($rowAud['online_now'] ?? 0);
+                $activeUsers24h    = (int)($rowAud['active_24h'] ?? 0);
+                $activeUsers7d     = (int)($rowAud['active_7d'] ?? 0);
+                $activeUsers30d    = (int)($rowAud['active_30d'] ?? 0);
+            }
+        } catch (Throwable $_) {}
     }
 
     if ($hasWebTbl) {
-        $rTracked = $conn->query("SELECT COUNT(DISTINCT COALESCE(NULLIF(user_id, 0), NULLIF(device_key, ''), visitor_key)) FROM web_activity");
-        if ($rTracked) { $uniqueTrackedVisitors = (int)($rTracked->fetch_row()[0] ?? 0); }
+        try {
+            $rTracked = $conn->query("SELECT COUNT(DISTINCT COALESCE(NULLIF(user_id, 0), NULLIF(device_key, ''), visitor_key)) FROM web_activity");
+            if ($rTracked) { $uniqueTrackedVisitors = (int)($rTracked->fetch_row()[0] ?? 0); }
+        } catch (Throwable $_) {}
     }
 
     // 4. INSTALLS (Canonical deduplicated PWA installs + Native Mobile devices)
@@ -686,7 +690,7 @@ $searchPlaceholder = 'Search stats...';
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect><line x1="12" y1="18" x2="12.01" y2="18"></line></svg>
             </div>
           </div>
-          <?= getTrendHtml($periodNewInstalls, $periodPrevInstalls, $period, number_format($mainInstalls) . ' ' . __('PWA') . ' · ' . number_format($nativeInstalls) . ' ' . __('iOS/Android') . ' · ' . number_format($adminInstalls) . ' ' . __('Admin')) ?>
+          <?= getTrendHtml($periodNewInstalls, $periodPrevInstalls, $period, number_format((int)$mainInstalls) . ' ' . __('PWA') . ' · ' . number_format((int)$nativeInstalls) . ' ' . __('iOS/Android') . ' · ' . number_format((int)$adminInstalls) . ' ' . __('Admin')) ?>
         </div>
 
         <!-- Card 4: Push Subscriptions -->
