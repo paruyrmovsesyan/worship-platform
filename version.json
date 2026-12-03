@@ -1,8 +1,8 @@
 {
   "app_version": "5.4.2",
   "web_version": "5.4.2",
-  "asset_version": "692",
-  "build_timestamp": "2026-12-04T00:11:00+04:00",
-  "release_type": "fix",
-  "release_summary": "Մուտքի և գրանցման էջերի բլոկը կենտրոնացվել է էկրանի մեջտեղում:"
+  "asset_version": "693",
+  "build_timestamp": "2026-12-04T00:53:00+04:00",
+  "release_type": "feat",
+  "release_summary": "Glisse գրադարանը թարմացվել է վերջին v1.0.2 տարբերակին և Liquid Glass կոմպոնենտները (Button, SegmentedControl, Glass) ինտեգրվել են Եկեղեցի, Մուտք, Գրանցում և Երգի լողացող վահանակում:"
 }

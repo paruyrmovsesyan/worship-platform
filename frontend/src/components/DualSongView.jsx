@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { renderLyricsWithStageNotes } from '../utils/chordTransposer';
 import { buildPairedSections, detectAdaptiveDualMode } from '../utils/songBothLayout';
 import { triggerHaptic } from '../utils/nativeFeatures';
+import { Glass } from 'glisse';
 import './DualSongView.css';
 
 const STORAGE_KEY = 'wp_dual_song_layout';
@@ -437,7 +438,8 @@ export default function DualSongView({
       {/* MODE 4: Floating Current-Section Chord Bar (#4) */}
       {effectiveMode === 'floating' && (() => {
         const floatingBarNode = (
-          <div
+          <Glass
+            variant="regular"
             ref={!isFloatingPinned ? floatingBarRef : undefined}
             className={`dual-floating-bar ${floatingExpanded ? 'is-expanded' : ''} ${isFloatingPinned ? 'is-pinned' : ''}`}
             data-no-swipe="true"
@@ -489,7 +491,7 @@ export default function DualSongView({
                 />
               </div>
             )}
-          </div>
+          </Glass>
         );
 
         return (

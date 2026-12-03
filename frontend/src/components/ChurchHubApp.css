@@ -103,6 +103,21 @@ body.app-desktop-theme .ch2-page {
   box-shadow: 0 4px 14px var(--native-accent-glow, rgba(0, 212, 255, 0.26));
 }
 
+/* ── Glisse Liquid Glass 3-Tab Segmented Control & Icon Buttons ── */
+.ch2-glisse-tabs {
+  width: 100%;
+}
+
+.ch2-tab-label-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.ch2-glisse-icon-btn {
+  flex-shrink: 0;
+}
+
 /* ── 3-Tab Segmented Bar (always 100% width, never overflows) ── */
 .ch2-tabs {
   display: grid;

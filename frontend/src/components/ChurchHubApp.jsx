@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { generateQrMatrix } from '../utils/qrSvg';
 import { nativeShare, triggerHaptic } from '../utils/nativeFeatures';
+import { Button as GlisseButton, SegmentedControl } from 'glisse';
 import { ChurchFeedSkeleton } from './NativeSkeletons';
 import './ChurchHubApp.css';
 
@@ -789,22 +790,24 @@ export default function ChurchHubApp() {
 
   return (
     <div className="ch2-page animate-fade-in">
-      {/* Compact Native Header */}
+      {/* Compact Native Header with Glisse Liquid Glass icon buttons */}
       <header className="ch2-header">
-        <button
-          type="button"
-          className="ch2-icon-btn"
+        <GlisseButton
+          variant="glass"
+          size="lg"
+          className="ch2-glisse-icon-btn"
           data-native-route-back="true"
           onClick={() => {
             triggerHaptic('Light');
             navigate(-1);
           }}
           aria-label="Back"
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="15 18 9 12 15 6" />
-          </svg>
-        </button>
+          icon={
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+          }
+        />
 
         <div className="ch2-header-center">
           <h1>{ui.title}</h1>
@@ -828,9 +831,10 @@ export default function ChurchHubApp() {
           )}
         </div>
 
-        <button
-          type="button"
-          className="ch2-icon-btn is-primary"
+        <GlisseButton
+          variant="filled"
+          size="lg"
+          className="ch2-glisse-icon-btn is-primary"
           onClick={() => {
             triggerHaptic('Light');
             if (!user) return navigate('/login?next=/church');
@@ -839,41 +843,43 @@ export default function ChurchHubApp() {
             else setShowComposer(true);
           }}
           aria-label={ui.newPost}
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
-            <line x1="12" y1="5" x2="12" y2="19" />
-            <line x1="5" y1="12" x2="19" y2="12" />
-          </svg>
-        </button>
+          icon={
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round">
+              <line x1="12" y1="5" x2="12" y2="19" />
+              <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+          }
+        />
       </header>
 
-      {/* Clean 3-Tab Segmented Bar (always fits 100% width, zero scroll) */}
-      <nav className="ch2-tabs" role="tablist">
-        {[
-          { id: 'feed', label: ui.tabs.feed },
-          { id: 'schedule', label: ui.tabs.schedule },
+      {/* Glisse Liquid Glass 3-Tab Segmented Control */}
+      <SegmentedControl
+        size="lg"
+        className="ch2-glisse-tabs"
+        aria-label="Church sections"
+        items={[
+          { value: 'feed', label: ui.tabs.feed },
+          { value: 'schedule', label: ui.tabs.schedule },
           {
-            id: 'church',
-            label: ui.tabs.church,
-            badge: isLeader && pendingMembers.length > 0 ? pendingMembers.length : 0,
+            value: 'church',
+            label: (
+              <span className="ch2-tab-label-wrap">
+                <span>{ui.tabs.church}</span>
+                {isLeader && pendingMembers.length > 0 && (
+                  <span className="ch2-badge">{pendingMembers.length}</span>
+                )}
+              </span>
+            ),
           },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            role="tab"
-            aria-selected={activeTab === tab.id}
-            className={`ch2-tab ${activeTab === tab.id ? 'is-active' : ''}`}
-            onClick={() => {
-              triggerHaptic('Selection');
-              setActiveTab(tab.id);
-            }}
-          >
-            <span>{tab.label}</span>
-            {tab.badge > 0 && <span className="ch2-badge">{tab.badge}</span>}
-          </button>
-        ))}
-      </nav>
+        ]}
+        value={activeTab}
+        onValueChange={(val) => {
+          if (val) {
+            triggerHaptic('Selection');
+            setActiveTab(val);
+          }
+        }}
+      />
 
       {toast && <div className="ch2-toast">{toast}</div>}
 
