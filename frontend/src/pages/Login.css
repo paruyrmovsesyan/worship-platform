@@ -1580,13 +1580,13 @@ body.is-app .luma-top-icon-btn:active {
   transform: scale(0.92);
 }
 
-/* Bottom Thumb-Zone Container (clears bottom MobileNav dock in PWA & native apps) */
+/* Centered Content Container (vertically & horizontally centered above bottom MobileNav dock) */
 body.is-app .luma-bottom-zone {
   position: relative;
   z-index: 5;
   width: 100%;
   max-width: 420px;
-  margin: auto auto 0;
+  margin: auto;
   padding: calc(var(--sat, env(safe-area-inset-top, 0px)) + 74px) 22px calc(var(--bottom-nav-total-offset, 96px) + 22px);
   display: flex;
   flex-direction: column;
