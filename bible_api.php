@@ -278,6 +278,9 @@ function wp_bible_default_state(): array {
         'notes' => [],
         'bookmarks' => [],
         'plan_days' => [],
+        'plans_progress' => new stdClass(),
+        'active_plan_id' => 'essentials_14',
+        'reading_streak' => ['count' => 0, 'lastDate' => ''],
         'last_read' => null,
     ];
 }

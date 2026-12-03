@@ -38,25 +38,30 @@ function getTodayIsoDate() {
   return `${y}-${m}-${day}`;
 }
 
-function recordReadingStreak() {
+function computeNextReadingStreak(currentStreak) {
   const today = getTodayIsoDate();
-  try {
-    const raw = JSON.parse(localStorage.getItem(BIBLE_STREAK_KEY) || 'null');
-    if (raw && raw.lastDate === today) return raw;
-    let nextCount = 1;
-    if (raw && raw.lastDate) {
-      const prevD = new Date(`${raw.lastDate}T00:00:00`);
-      const curD = new Date(`${today}T00:00:00`);
-      const diffDays = Math.round((curD - prevD) / (1000 * 60 * 60 * 24));
-      if (diffDays === 1) nextCount = (Number(raw.count) || 0) + 1;
-    }
-    const updated = { count: nextCount, lastDate: today };
-    localStorage.setItem(BIBLE_STREAK_KEY, JSON.stringify(updated));
-    return updated;
-  } catch {
-    return { count: 1, lastDate: today };
+  const raw = currentStreak && typeof currentStreak === 'object' ? currentStreak : null;
+  if (raw && raw.lastDate === today) return raw;
+  let nextCount = 1;
+  if (raw && raw.lastDate) {
+    const prevD = new Date(`${raw.lastDate}T00:00:00`);
+    const curD = new Date(`${today}T00:00:00`);
+    const diffDays = Math.round((curD - prevD) / (1000 * 60 * 60 * 24));
+    if (diffDays === 1) nextCount = (Number(raw.count) || 0) + 1;
   }
+  return { count: nextCount, lastDate: today };
 }
+
+const EMPTY_BIBLE_USER_STATE = {
+  highlights: [],
+  notes: [],
+  bookmarks: [],
+  plan_days: [],
+  plans_progress: {},
+  active_plan_id: 'essentials_14',
+  reading_streak: { count: 0, lastDate: '' },
+  last_read: null,
+};
 
 const MEASURES_SPLIT_REGEX = new RegExp(
   `(${BIBLICAL_MEASURES.map((m) => m.pattern.source).join('|')})`,
@@ -179,10 +184,6 @@ export default function Bible() {
     if (paramPlan && BIBLE_READING_PLANS.some((p) => p.id === paramPlan)) {
       return paramPlan;
     }
-    try {
-      const saved = localStorage.getItem(BIBLE_ACTIVE_PLAN_KEY);
-      if (saved && BIBLE_READING_PLANS.some((p) => p.id === saved)) return saved;
-    } catch { /* ignore storage error */ }
     return 'essentials_14';
   });
   const [activePlanSession, setActivePlanSession] = useState(() => {
@@ -200,20 +201,8 @@ export default function Bible() {
   const [mySubTab, setMySubTab] = useState('plans'); // 'plans' | 'saved'
   const [savedFilter, setSavedFilter] = useState('all'); // 'all' | 'bookmarks' | 'notes' | 'highlights'
   const [showAllPlanDays, setShowAllPlanDays] = useState(false);
-  const [extraPlanProgress, setExtraPlanProgress] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(BIBLE_PLANS_PROGRESS_KEY) || '{}') || {};
-    } catch {
-      return {};
-    }
-  });
-  const [readingStreak, setReadingStreak] = useState(() => {
-    try {
-      return JSON.parse(localStorage.getItem(BIBLE_STREAK_KEY) || 'null') || { count: 0, lastDate: '' };
-    } catch {
-      return { count: 0, lastDate: '' };
-    }
-  });
+  const [extraPlanProgress, setExtraPlanProgress] = useState({});
+  const [readingStreak, setReadingStreak] = useState({ count: 0, lastDate: '' });
   const [showCompareModal, setShowCompareModal] = useState(false);
   const [compareItems, setCompareItems] = useState([]);
   const [loadingCompare, setLoadingCompare] = useState(false);
@@ -231,15 +220,8 @@ export default function Bible() {
     }
   }, [audioSpeed]);
 
-  const [userState, setUserState] = useState(() =>
-    readJsonStorage(USER_STATE_KEY, {
-      highlights: [],
-      notes: [],
-      bookmarks: [],
-      plan_days: [],
-      last_read: null,
-    }),
-  );
+  const [userState, setUserState] = useState(() => ({ ...EMPTY_BIBLE_USER_STATE }));
+  const serverLoadedRef = useRef(false);
 
   const [noteDraft, setNoteDraft] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -376,17 +358,26 @@ export default function Bible() {
       }
       return next;
     }, { replace: true });
+    if (!user?.id) {
+      try { localStorage.removeItem(LAST_READ_KEY); } catch {}
+      return undefined;
+    }
+    const payload = {
+      translation,
+      book: bookId,
+      chapter,
+      bookName: getBookName(bookId, language),
+      updatedAt: Date.now(),
+    };
     try {
-      const payload = {
-        translation,
-        book: bookId,
-        chapter,
-        bookName: getBookName(bookId, language),
-        updatedAt: Date.now(),
-      };
       localStorage.setItem(LAST_READ_KEY, JSON.stringify(payload));
     } catch { /* ignore storage error */ }
-  }, [translation, bookId, chapter, language, setSearchParams]);
+    const timer = setTimeout(() => {
+      if (!serverLoadedRef.current) return;
+      persistUserState((prev) => ({ ...prev, last_read: payload }));
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [translation, bookId, chapter, language, setSearchParams, user?.id]);
 
   // Smoothly scroll selected verse into view after chapter verses load
   useEffect(() => {
@@ -420,50 +411,89 @@ export default function Bible() {
       .catch(() => {});
   }, []);
 
-  // Load user study state from server when logged in
+  // Strictly bind all personal Bible data to the logged-in user account on the server.
+  // When logged out (!user), clear all personal state & localStorage remnants so no guest data exists.
   useEffect(() => {
-    if (!user) return;
-    fetch('/bible_api.php?action=user_state', { credentials: 'include' })
+    const clearPersonalLocalStorage = () => {
+      try {
+        localStorage.removeItem(USER_STATE_KEY);
+        localStorage.removeItem(BIBLE_PLANS_PROGRESS_KEY);
+        localStorage.removeItem(BIBLE_STREAK_KEY);
+        localStorage.removeItem(BIBLE_ACTIVE_PLAN_KEY);
+        localStorage.removeItem(LAST_READ_KEY);
+      } catch { /* ignore */ }
+    };
+
+    serverLoadedRef.current = false;
+    setUserState({ ...EMPTY_BIBLE_USER_STATE });
+    setExtraPlanProgress({});
+    setReadingStreak({ count: 0, lastDate: '' });
+    if (!searchParams.get('plan')) {
+      setActivePlanId('essentials_14');
+    }
+
+    if (!user?.id) {
+      clearPersonalLocalStorage();
+      return undefined;
+    }
+
+    let cancelled = false;
+    fetch('/bible_api.php?action=user_state', { credentials: 'include', cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
+        if (cancelled) return;
         if (d?.ok && !d.guest && d.state) {
-          setUserState((prev) => {
-            const merged = {
-              highlights: d.state.highlights?.length ? d.state.highlights : prev.highlights,
-              notes: d.state.notes?.length ? d.state.notes : prev.notes,
-              bookmarks: d.state.bookmarks?.length ? d.state.bookmarks : prev.bookmarks,
-              plan_days: d.state.plan_days?.length ? d.state.plan_days : prev.plan_days,
-              last_read: d.state.last_read || prev.last_read,
-            };
-            try {
-              localStorage.setItem(USER_STATE_KEY, JSON.stringify(merged));
-            } catch { /* ignore storage error */ }
-            return merged;
-          });
+          const s = d.state;
+          const normalized = {
+            highlights: Array.isArray(s.highlights) ? s.highlights : [],
+            notes: Array.isArray(s.notes) ? s.notes : [],
+            bookmarks: Array.isArray(s.bookmarks) ? s.bookmarks : [],
+            plan_days: Array.isArray(s.plan_days) ? s.plan_days : [],
+            plans_progress: (s.plans_progress && typeof s.plans_progress === 'object' && !Array.isArray(s.plans_progress)) ? s.plans_progress : {},
+            active_plan_id: (s.active_plan_id && BIBLE_READING_PLANS.some((p) => p.id === s.active_plan_id)) ? s.active_plan_id : 'essentials_14',
+            reading_streak: (s.reading_streak && typeof s.reading_streak === 'object')
+              ? { count: Number(s.reading_streak.count) || 0, lastDate: String(s.reading_streak.lastDate || '') }
+              : { count: 0, lastDate: '' },
+            last_read: s.last_read || null,
+          };
+          setUserState(normalized);
+          setExtraPlanProgress(normalized.plans_progress);
+          setReadingStreak(normalized.reading_streak);
+          if (!searchParams.get('plan')) {
+            setActivePlanId(normalized.active_plan_id);
+          }
+          if (normalized.last_read) {
+            try { localStorage.setItem(LAST_READ_KEY, JSON.stringify(normalized.last_read)); } catch {}
+          }
+          serverLoadedRef.current = true;
         }
       })
       .catch(() => {});
-  }, [user]);
+
+    return () => { cancelled = true; };
+  }, [user?.id]);
+
+  const requireBibleAuth = useCallback(() => {
+    if (user?.id) return true;
+    navigate('/login?next=/bible');
+    return false;
+  }, [user?.id, navigate]);
 
   const persistUserState = useCallback(
     (updater) => {
+      if (!user?.id) return;
       setUserState((prev) => {
         const next = typeof updater === 'function' ? updater(prev) : updater;
-        try {
-          localStorage.setItem(USER_STATE_KEY, JSON.stringify(next));
-        } catch { /* ignore storage error */ }
-        if (user) {
-          fetch('/bible_api.php?action=save_user_state', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'include',
-            body: JSON.stringify({ state: next }),
-          }).catch(() => {});
-        }
+        fetch('/bible_api.php?action=save_user_state', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({ state: next }),
+        }).catch(() => {});
         return next;
       });
     },
-    [user],
+    [user?.id],
   );
 
   const loadChapterData = useCallback(async (tr, bId, chNum) => {
@@ -820,7 +850,13 @@ export default function Bible() {
     setReaderPage(0);
     setShowBookDrawer(false);
     setActiveTab('read');
-    setReadingStreak(recordReadingStreak());
+    if (user?.id) {
+      const nextStreak = computeNextReadingStreak(readingStreak);
+      setReadingStreak(nextStreak);
+      if (serverLoadedRef.current) {
+        persistUserState((prev) => ({ ...prev, reading_streak: nextStreak }));
+      }
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -856,6 +892,7 @@ export default function Bible() {
   };
 
   const toggleHighlight = (colorId) => {
+    if (!requireBibleAuth()) return;
     const targets = selectedVerses.length > 0 ? selectedVerses : (selectedVerse ? [selectedVerse] : []);
     if (targets.length === 0) return;
     persistUserState((prev) => {
@@ -884,6 +921,7 @@ export default function Bible() {
   };
 
   const handleSaveNote = () => {
+    if (!requireBibleAuth()) return;
     if (!selectedVerse) return;
     const trimmed = noteDraft.trim();
     persistUserState((prev) => {
@@ -916,6 +954,7 @@ export default function Bible() {
   );
 
   const toggleChapterBookmark = () => {
+    if (!requireBibleAuth()) return;
     persistUserState((prev) => {
       const exists = prev.bookmarks.some((bm) => bm.book === bookId && bm.chapter === chapter);
       const next = exists
@@ -928,10 +967,10 @@ export default function Bible() {
   const handleSelectPlan = useCallback((planId) => {
     setActivePlanId(planId);
     setShowAllPlanDays(false);
-    try {
-      localStorage.setItem(BIBLE_ACTIVE_PLAN_KEY, planId);
-    } catch { /* ignore storage error */ }
-  }, []);
+    if (user?.id) {
+      persistUserState((prev) => ({ ...prev, active_plan_id: planId }));
+    }
+  }, [user?.id, persistUserState]);
 
   const activePlan = useMemo(
     () => BIBLE_READING_PLANS.find((p) => p.id === activePlanId) || BIBLE_READING_PLANS[0],
@@ -972,11 +1011,14 @@ export default function Bible() {
   }, [activePlan.days, activePlanNextDay, showAllPlanDays]);
 
   const setPlanDayStatus = (planId, day, forceCompleted = null) => {
+    if (!requireBibleAuth()) return;
     const currentList = getPlanCompletedDays(planId);
     const exists = currentList.includes(day);
     const shouldComplete = forceCompleted === null ? !exists : Boolean(forceCompleted);
+    let nextStreak = readingStreak;
     if (shouldComplete) {
-      setReadingStreak(recordReadingStreak());
+      nextStreak = computeNextReadingStreak(readingStreak);
+      setReadingStreak(nextStreak);
       triggerHaptic('success');
     } else {
       triggerHaptic('light');
@@ -989,7 +1031,7 @@ export default function Bible() {
         const nextDays = shouldComplete
           ? (has ? prevDays : [...prevDays, day])
           : prevDays.filter((d) => d !== day);
-        return { ...prev, plan_days: nextDays };
+        return { ...prev, plan_days: nextDays, reading_streak: nextStreak };
       });
       return;
     }
@@ -1001,9 +1043,11 @@ export default function Bible() {
         ? (has ? list : [...list, day])
         : list.filter((d) => d !== day);
       const next = { ...prev, [planId]: nextDays };
-      try {
-        localStorage.setItem(BIBLE_PLANS_PROGRESS_KEY, JSON.stringify(next));
-      } catch { /* ignore storage error */ }
+      persistUserState((prevState) => ({
+        ...prevState,
+        plans_progress: next,
+        reading_streak: nextStreak,
+      }));
       return next;
     });
   };
