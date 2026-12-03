@@ -1422,8 +1422,9 @@ body.is-app .luma-login-screen {
   color: var(--lm-text);
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   box-sizing: border-box;
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
 }
@@ -1579,17 +1580,63 @@ body.is-app .luma-top-icon-btn:active {
   transform: scale(0.92);
 }
 
-/* Bottom Thumb-Zone Container */
+/* Bottom Thumb-Zone Container (clears bottom MobileNav dock in PWA & native apps) */
 body.is-app .luma-bottom-zone {
   position: relative;
   z-index: 5;
   width: 100%;
   max-width: 420px;
-  margin: 0 auto;
-  padding: 0 22px calc(env(safe-area-inset-bottom, 12px) + 18px);
+  margin: auto auto 0;
+  padding: calc(var(--sat, env(safe-area-inset-top, 0px)) + 74px) 22px calc(var(--bottom-nav-total-offset, 96px) + 22px);
   display: flex;
   flex-direction: column;
   align-items: center;
+}
+
+body.is-app.app-desktop-theme .luma-bottom-zone {
+  padding-bottom: 32px;
+}
+
+body.is-app .luma-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  margin: 2px 0;
+  color: var(--lm-text-legal);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+body.is-app .luma-divider::before,
+body.is-app .luma-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--lm-btn-outline-border);
+}
+
+body.is-app .luma-input-row-2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  width: 100%;
+}
+
+body.is-app .luma-input-row-2 .luma-input-wrap input {
+  padding-right: 14px;
+}
+
+body.is-app .luma-btn-outline.is-submit {
+  background: rgba(255, 255, 255, 0.1);
+  border-color: rgba(255, 255, 255, 0.24);
+  color: var(--lm-text);
+  font-weight: 700;
+}
+
+body.is-app.light-mode .luma-btn-outline.is-submit {
+  background: rgba(15, 23, 42, 0.08);
+  border-color: rgba(15, 23, 42, 0.22);
 }
 
 /* Brand Mark + Wordmark directly above buttons */
