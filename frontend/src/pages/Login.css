@@ -1388,3 +1388,419 @@ body.is-app .login-page-container .biometric-account-card {
   background: var(--wpa-accent-soft, rgba(255, 255, 255, 0.08));
   color: var(--wpa-accent-text, #ffffff);
 }
+
+/* ==========================================================================
+   LUMA-INSPIRED MINIMALIST THUMB-ZONE LOGIN (App Mode Only — `body.is-app`)
+   Full-bleed upper aurora fading into pure black/white, controls in thumb zone
+   ========================================================================== */
+
+body.is-app .luma-login-screen {
+  --lm-bg: #000000;
+  --lm-text: #ffffff;
+  --lm-text-muted: rgba(255, 255, 255, 0.56);
+  --lm-text-legal: rgba(255, 255, 255, 0.36);
+  --lm-btn-light-bg: #ececf1;
+  --lm-btn-light-fg: #0a0a0e;
+  --lm-btn-outline-bg: rgba(255, 255, 255, 0.03);
+  --lm-btn-outline-border: rgba(255, 255, 255, 0.16);
+  --lm-btn-outline-fg: rgba(255, 255, 255, 0.86);
+  --lm-badge-bg: #24262e;
+  --lm-badge-fg: #e2e4ec;
+  --lm-badge-border: rgba(255, 255, 255, 0.14);
+  --lm-input-bg: rgba(255, 255, 255, 0.06);
+  --lm-input-border: rgba(255, 255, 255, 0.14);
+  --lm-orb-1: rgba(16, 185, 129, 0.52);
+  --lm-orb-2: rgba(37, 99, 235, 0.62);
+  --lm-orb-3: rgba(99, 102, 241, 0.5);
+
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  width: 100%;
+  height: 100dvh;
+  background: var(--lm-bg);
+  color: var(--lm-text);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  box-sizing: border-box;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif;
+}
+
+/* Light Mode Classic */
+body.is-app.light-mode .luma-login-screen {
+  --lm-bg: #ffffff;
+  --lm-text: #0f172a;
+  --lm-text-muted: #64748b;
+  --lm-text-legal: #94a3b8;
+  --lm-btn-light-bg: #0f172a;
+  --lm-btn-light-fg: #ffffff;
+  --lm-btn-outline-bg: rgba(15, 23, 42, 0.03);
+  --lm-btn-outline-border: rgba(15, 23, 42, 0.15);
+  --lm-btn-outline-fg: #1e293b;
+  --lm-badge-bg: #0284c7;
+  --lm-badge-fg: #ffffff;
+  --lm-badge-border: rgba(255, 255, 255, 0.4);
+  --lm-input-bg: rgba(15, 23, 42, 0.045);
+  --lm-input-border: rgba(15, 23, 42, 0.14);
+  --lm-orb-1: rgba(14, 165, 233, 0.34);
+  --lm-orb-2: rgba(56, 189, 248, 0.38);
+  --lm-orb-3: rgba(99, 102, 241, 0.28);
+}
+
+/* Dark Mode Editorial (Warm Amber Aurora) */
+body.is-app.editorial-theme .luma-login-screen {
+  --lm-orb-1: rgba(245, 158, 11, 0.52);
+  --lm-orb-2: rgba(217, 119, 6, 0.54);
+  --lm-orb-3: rgba(180, 83, 9, 0.44);
+}
+
+/* Light Mode Editorial */
+body.is-app.light-mode.editorial-theme .luma-login-screen {
+  --lm-bg: #fffdf9;
+  --lm-text: #1c1917;
+  --lm-text-muted: #57534e;
+  --lm-text-legal: #a8a29e;
+  --lm-btn-light-bg: #1c1917;
+  --lm-btn-light-fg: #fffdf9;
+  --lm-btn-outline-border: rgba(120, 82, 26, 0.22);
+  --lm-btn-outline-fg: #292524;
+  --lm-badge-bg: #b45309;
+  --lm-badge-fg: #ffffff;
+  --lm-orb-1: rgba(251, 191, 36, 0.4);
+  --lm-orb-2: rgba(245, 158, 11, 0.34);
+  --lm-orb-3: rgba(217, 119, 6, 0.24);
+}
+
+body.is-app .luma-login-screen *,
+body.is-app .luma-login-screen *::before,
+body.is-app .luma-login-screen *::after {
+  box-sizing: border-box;
+}
+
+/* Upper Atmospheric Aurora Mesh */
+body.is-app .luma-aurora-backdrop {
+  position: absolute;
+  inset: 0 0 34% 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+
+body.is-app .luma-aurora-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(78px);
+  opacity: 0.92;
+  will-change: transform;
+}
+
+body.is-app .luma-aurora-orb.orb-1 {
+  width: 78vw;
+  height: 78vw;
+  max-width: 420px;
+  max-height: 420px;
+  top: -16%;
+  left: -18%;
+  background: var(--lm-orb-1);
+}
+
+body.is-app .luma-aurora-orb.orb-2 {
+  width: 82vw;
+  height: 82vw;
+  max-width: 460px;
+  max-height: 460px;
+  top: -12%;
+  right: -20%;
+  background: var(--lm-orb-2);
+}
+
+body.is-app .luma-aurora-orb.orb-3 {
+  width: 68vw;
+  height: 68vw;
+  max-width: 360px;
+  max-height: 360px;
+  top: 18%;
+  left: 16%;
+  background: var(--lm-orb-3);
+}
+
+body.is-app .luma-aurora-fade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    transparent 38%,
+    var(--lm-bg) 96%
+  );
+}
+
+/* Minimal Floating Top Controls */
+body.is-app .luma-floating-top {
+  position: absolute;
+  top: calc(var(--sat, env(safe-area-inset-top, 0px)) + 12px);
+  left: 16px;
+  right: 16px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+body.is-app .luma-top-right-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+body.is-app .luma-top-icon-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--lm-btn-outline-border);
+  background: rgba(0, 0, 0, 0.24);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: var(--lm-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.14s ease;
+}
+
+body.is-app.light-mode .luma-top-icon-btn {
+  background: rgba(255, 255, 255, 0.65);
+}
+
+body.is-app .luma-top-icon-btn:active {
+  transform: scale(0.92);
+}
+
+/* Bottom Thumb-Zone Container */
+body.is-app .luma-bottom-zone {
+  position: relative;
+  z-index: 5;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 0 22px calc(env(safe-area-inset-bottom, 12px) + 18px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Brand Mark + Wordmark directly above buttons */
+body.is-app .luma-brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 26px;
+}
+
+body.is-app .luma-brand-mark {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+body.is-app .luma-brand-wordmark {
+  font-size: 1.55rem;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--lm-text);
+}
+
+body.is-app .luma-error-pill {
+  width: 100%;
+  margin-bottom: 14px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: rgba(239, 68, 68, 0.14);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  color: #fca5a5;
+  font-size: 0.83rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+body.is-app.light-mode .luma-error-pill {
+  color: #dc2626;
+}
+
+/* Action Button Stack */
+body.is-app .luma-action-stack,
+body.is-app .luma-email-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+body.is-app .luma-btn {
+  position: relative;
+  width: 100%;
+  height: 52px;
+  padding: 0 18px;
+  border-radius: 14px;
+  font-size: 0.96rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-decoration: none;
+  cursor: pointer;
+  transition: transform 0.14s ease, opacity 0.14s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body.is-app .luma-btn:active {
+  transform: scale(0.985);
+}
+
+body.is-app .luma-btn:disabled {
+  opacity: 0.55;
+}
+
+body.is-app .luma-btn-light {
+  background: var(--lm-btn-light-bg);
+  color: var(--lm-btn-light-fg);
+  border: none;
+}
+
+body.is-app .luma-btn-outline {
+  background: var(--lm-btn-outline-bg);
+  color: var(--lm-btn-outline-fg);
+  border: 1px solid var(--lm-btn-outline-border);
+}
+
+/* Signature Overlapping "Last Used" Badge */
+body.is-app .luma-last-badge {
+  position: absolute;
+  top: -10px;
+  right: 12px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--lm-badge-bg);
+  color: var(--lm-badge-fg);
+  border: 1px solid var(--lm-badge-border);
+  font-size: 0.67rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+/* Quiet Secondary Links */
+body.is-app .luma-quiet-links {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 6px;
+  font-size: 0.8rem;
+  color: var(--lm-text-muted);
+}
+
+body.is-app .luma-quiet-links a,
+body.is-app .luma-quiet-links button {
+  color: var(--lm-text-muted);
+  text-decoration: none;
+  background: none;
+  border: none;
+  padding: 4px 2px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Email Step Inputs */
+body.is-app .luma-input-wrap {
+  position: relative;
+  width: 100%;
+}
+
+body.is-app .luma-input-wrap input {
+  width: 100%;
+  height: 52px;
+  padding: 0 44px 0 16px;
+  border-radius: 14px;
+  border: 1px solid var(--lm-input-border);
+  background: var(--lm-input-bg);
+  color: var(--lm-text);
+  font-size: 0.95rem;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.16s ease;
+}
+
+body.is-app .luma-input-wrap input::placeholder {
+  color: var(--lm-text-muted);
+}
+
+body.is-app .luma-input-wrap input:focus {
+  border-color: var(--lm-text);
+}
+
+body.is-app .luma-eye-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  border: none;
+  background: transparent;
+  color: var(--lm-text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+body.is-app .luma-form-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 2px 2px 6px;
+  font-size: 0.8rem;
+  color: var(--lm-text-muted);
+}
+
+body.is-app .luma-remember {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+body.is-app .luma-form-meta a {
+  color: var(--lm-text-muted);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+/* Minimal Legal Footer at Bottom Edge */
+body.is-app .luma-legal-footer {
+  margin-top: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 0.7rem;
+  color: var(--lm-text-legal);
+}
+
+body.is-app .luma-legal-footer a {
+  color: var(--lm-text-legal);
+  text-decoration: none;
+}
