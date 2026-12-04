@@ -70,33 +70,33 @@ body.is-native,
 body.is-app {
   -webkit-text-size-adjust: 100% !important;
   text-size-adjust: 100% !important;
-  /* Classic Dark (Default) */
-  --native-bg: #05050a;
-  --native-surface-1: rgba(20, 22, 34, 0.88);
-  --native-surface-2: rgba(255, 255, 255, 0.055);
-  --native-surface-elevated: rgba(24, 27, 42, 0.96);
-  --native-surface-press: rgba(255, 255, 255, 0.1);
-  --native-input-bg: rgba(15, 18, 30, 0.88);
-  --native-hairline: rgba(255, 255, 255, 0.09);
-  --native-hairline-strong: rgba(255, 255, 255, 0.16);
-  --native-specular: inset 0 1px 0 rgba(255, 255, 255, 0.11);
-  --native-card-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+  /* Classic Dark (Default) — Unslop Matte Obsidian */
+  --native-bg: #07080d;
+  --native-surface-1: #11131c;
+  --native-surface-2: rgba(255, 255, 255, 0.045);
+  --native-surface-elevated: #171a26;
+  --native-surface-press: rgba(255, 255, 255, 0.085);
+  --native-input-bg: #0e1018;
+  --native-hairline: rgba(255, 255, 255, 0.08);
+  --native-hairline-strong: rgba(255, 255, 255, 0.14);
+  --native-specular: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --native-card-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
 
-  --native-text: #ffffff;
-  --native-text-2: #a5acc0;
-  --native-text-3: #6f778d;
+  --native-text: #f8fafc;
+  --native-text-2: #9aa3b8;
+  --native-text-3: #687188;
 
   --native-accent: #00d4ff;
   --native-accent-strong: #38bdf8;
   --native-accent-text: #7ee8ff;
   --native-accent-grad: linear-gradient(135deg, #2563eb 0%, #0ea5e9 100%);
   --native-accent-on: #ffffff;
-  --native-accent-soft: rgba(0, 212, 255, 0.14);
-  --native-accent-soft-2: rgba(58, 45, 255, 0.16);
-  --native-accent-border: rgba(0, 212, 255, 0.34);
-  --native-accent-border-strong: rgba(0, 212, 255, 0.58);
-  --native-accent-glow: rgba(0, 212, 255, 0.26);
-  --native-accent-ring: rgba(0, 212, 255, 0.18);
+  --native-accent-soft: rgba(0, 212, 255, 0.11);
+  --native-accent-soft-2: rgba(58, 45, 255, 0.12);
+  --native-accent-border: rgba(0, 212, 255, 0.28);
+  --native-accent-border-strong: rgba(0, 212, 255, 0.48);
+  --native-accent-glow: rgba(0, 212, 255, 0.14);
+  --native-accent-ring: rgba(0, 212, 255, 0.16);
 
   --native-secondary-soft: rgba(58, 45, 255, 0.18);
   --native-secondary-border: rgba(114, 107, 255, 0.32);
@@ -169,10 +169,10 @@ body.is-app.light-mode {
   --native-surface-elevated: #ffffff;
   --native-surface-press: rgba(15, 23, 42, 0.06);
   --native-input-bg: #ffffff;
-  --native-hairline: rgba(15, 23, 42, 0.09);
-  --native-hairline-strong: rgba(15, 23, 42, 0.16);
+  --native-hairline: rgba(15, 23, 42, 0.08);
+  --native-hairline-strong: rgba(15, 23, 42, 0.14);
   --native-specular: inset 0 1px 0 rgba(255, 255, 255, 0.96);
-  --native-card-shadow: 0 8px 22px rgba(15, 23, 42, 0.075);
+  --native-card-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
 
   --native-text: #0f172a;
   --native-text-2: #475569;
@@ -187,8 +187,8 @@ body.is-app.light-mode {
   --native-accent-soft-2: rgba(37, 99, 235, 0.09);
   --native-accent-border: rgba(2, 132, 199, 0.3);
   --native-accent-border-strong: rgba(2, 132, 199, 0.54);
-  --native-accent-glow: rgba(2, 132, 199, 0.24);
-  --native-accent-ring: rgba(2, 132, 199, 0.16);
+  --native-accent-glow: rgba(2, 132, 199, 0.12);
+  --native-accent-ring: rgba(2, 132, 199, 0.14);
 
   --native-secondary-soft: rgba(58, 45, 255, 0.09);
   --native-secondary-border: rgba(58, 45, 255, 0.22);
@@ -203,16 +203,16 @@ body.is-app.light-mode {
 /* Warm Amber / Editorial Dark */
 body.is-native.editorial-theme,
 body.is-app.editorial-theme {
-  --native-bg: #141519;
-  --native-surface-1: rgba(30, 31, 37, 0.9);
-  --native-surface-2: rgba(255, 248, 235, 0.055);
-  --native-surface-elevated: rgba(36, 37, 45, 0.96);
-  --native-surface-press: rgba(247, 181, 0, 0.1);
-  --native-input-bg: rgba(24, 25, 31, 0.92);
-  --native-hairline: rgba(255, 248, 235, 0.095);
-  --native-hairline-strong: rgba(255, 248, 235, 0.16);
-  --native-specular: inset 0 1px 0 rgba(255, 248, 235, 0.1);
-  --native-card-shadow: 0 10px 26px rgba(0, 0, 0, 0.32);
+  --native-bg: #121317;
+  --native-surface-1: #1a1b21;
+  --native-surface-2: rgba(255, 248, 235, 0.045);
+  --native-surface-elevated: #21222a;
+  --native-surface-press: rgba(247, 181, 0, 0.085);
+  --native-input-bg: #16171d;
+  --native-hairline: rgba(255, 248, 235, 0.085);
+  --native-hairline-strong: rgba(255, 248, 235, 0.15);
+  --native-specular: inset 0 1px 0 rgba(255, 248, 235, 0.06);
+  --native-card-shadow: 0 4px 16px rgba(0, 0, 0, 0.26);
 
   --native-text: #f3f1eb;
   --native-text-2: #b8bac2;
@@ -227,8 +227,8 @@ body.is-app.editorial-theme {
   --native-accent-soft-2: rgba(245, 158, 11, 0.1);
   --native-accent-border: rgba(247, 181, 0, 0.36);
   --native-accent-border-strong: rgba(247, 181, 0, 0.58);
-  --native-accent-glow: rgba(245, 158, 11, 0.3);
-  --native-accent-ring: rgba(247, 181, 0, 0.18);
+  --native-accent-glow: rgba(245, 158, 11, 0.14);
+  --native-accent-ring: rgba(247, 181, 0, 0.16);
 
   --native-secondary-soft: rgba(251, 146, 60, 0.15);
   --native-secondary-border: rgba(251, 146, 60, 0.32);
@@ -262,7 +262,7 @@ body.is-app.light-mode.editorial-theme {
   --native-hairline: rgba(120, 82, 26, 0.12);
   --native-hairline-strong: rgba(120, 82, 26, 0.22);
   --native-specular: inset 0 1px 0 rgba(255, 255, 255, 0.96);
-  --native-card-shadow: 0 8px 22px rgba(92, 60, 14, 0.08);
+  --native-card-shadow: 0 2px 10px rgba(92, 60, 14, 0.05);
 
   --native-text: #1c1917;
   --native-text-2: #57534e;
@@ -277,8 +277,8 @@ body.is-app.light-mode.editorial-theme {
   --native-accent-soft-2: rgba(180, 83, 9, 0.09);
   --native-accent-border: rgba(180, 83, 9, 0.3);
   --native-accent-border-strong: rgba(180, 83, 9, 0.54);
-  --native-accent-glow: rgba(217, 119, 6, 0.26);
-  --native-accent-ring: rgba(217, 119, 6, 0.18);
+  --native-accent-glow: rgba(217, 119, 6, 0.13);
+  --native-accent-ring: rgba(217, 119, 6, 0.15);
 
   --native-secondary-soft: rgba(180, 83, 9, 0.1);
   --native-secondary-border: rgba(180, 83, 9, 0.24);
@@ -1670,4 +1670,95 @@ body.is-native .wp-skeleton-root {
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+/* ==========================================================================
+   6. UNSLOP REFINEMENT PASS (App Mode Only — Matte Surfaces, Type & Restraint)
+   ========================================================================== */
+
+body.is-app :is(h1, h2, .hub-section-title, .settings-section-title, .chats-title, .church-hub-title),
+body.is-native :is(h1, h2, .hub-section-title, .settings-section-title, .chats-title, .church-hub-title) {
+  letter-spacing: -0.022em;
+}
+
+body.is-app :is(
+  .count-badge,
+  .cat-counter,
+  .track-key-badge,
+  .track-bpm-badge,
+  .chat-unread-badge,
+  .chat-time,
+  .profile-stat-value,
+  .news-release-version,
+  .hub-streak-count,
+  .bible-verse-num
+),
+body.is-native :is(
+  .count-badge,
+  .cat-counter,
+  .track-key-badge,
+  .track-bpm-badge,
+  .chat-unread-badge,
+  .chat-time,
+  .profile-stat-value,
+  .news-release-version,
+  .hub-streak-count,
+  .bible-verse-num
+) {
+  font-variant-numeric: tabular-nums;
+}
+
+body.is-app :is(
+  .settings-card,
+  .settings-group,
+  .chat-item,
+  .sl-card,
+  .media-card,
+  .media-radio-card,
+  .news-card,
+  .notif-card
+),
+body.is-native :is(
+  .settings-card,
+  .settings-group,
+  .chat-item,
+  .sl-card,
+  .media-card,
+  .media-radio-card,
+  .news-card,
+  .notif-card
+) {
+  background: var(--native-surface-1);
+  border: 1px solid var(--native-hairline);
+  box-shadow: var(--native-card-shadow);
+}
+
+body.is-app :is(
+  .settings-menu-item,
+  .profile-menu-item,
+  .chat-item,
+  .songs-page .track-item
+),
+body.is-native :is(
+  .settings-menu-item,
+  .profile-menu-item,
+  .chat-item,
+  .songs-page .track-item
+) {
+  transition: transform 160ms var(--wp-ease-out), background-color 160ms var(--wp-ease-out), border-color 160ms var(--wp-ease-out);
+}
+
+body.is-app :is(
+  .settings-menu-item,
+  .profile-menu-item,
+  .chat-item,
+  .songs-page .track-item
+):active,
+body.is-native :is(
+  .settings-menu-item,
+  .profile-menu-item,
+  .chat-item,
+  .songs-page .track-item
+):active {
+  transform: scale(0.985);
 }

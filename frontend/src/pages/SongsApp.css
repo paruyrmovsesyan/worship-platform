@@ -1579,7 +1579,7 @@ body.is-app .songs-page .search-box:focus-within,
 body.is-app .songs-page .songs-search-box:focus-within,
 body.is-app .songs-search-box:focus-within {
   border-color: var(--wps-border) !important;
-  box-shadow: 0 0 0 3px var(--wps-ring), 0 6px 24px rgba(0, 0, 0, 0.18) !important;
+  box-shadow: 0 0 0 2px var(--wps-ring) !important;
 }
 
 body.is-app .songs-tab.active { color: var(--wps-text); }
@@ -1591,7 +1591,17 @@ body.is-app .sla-btn-submit {
   background: var(--wps-grad);
   border-color: transparent;
   color: var(--wps-on);
-  box-shadow: 0 4px 14px var(--wps-ring);
+  box-shadow: 0 2px 8px var(--wps-ring);
+}
+
+body.is-app .songs-page .track-item {
+  background: var(--native-surface-1);
+  border: 1px solid var(--native-hairline);
+  box-shadow: none;
+}
+
+body.is-app .songs-page .track-title {
+  letter-spacing: -0.015em;
 }
 body.is-app .cat-pill.active .cat-counter {
   background: rgba(255, 255, 255, 0.24);

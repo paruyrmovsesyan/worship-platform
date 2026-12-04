@@ -2098,7 +2098,8 @@ body.light-mode .hub-news-card .news-release-version {
   overflow: hidden;
 }
 
-/* Native App 4-Way Contrast & Token Parity */
+/* Native App 4-Way Contrast & Token Parity + Unslop Matte Surfaces */
+body.is-app .mobile-hub,
 body.is-native .mobile-hub {
   --hub-accent: var(--native-accent);
   --hub-accent-strong: var(--native-accent-strong);
@@ -2111,9 +2112,32 @@ body.is-native .mobile-hub {
   --hub-accent-glow: var(--native-accent-glow);
   --hub-mark-bg: var(--native-mark-bg);
   --hub-mark-color: var(--native-mark-color);
+  --hub-card-bg: var(--native-surface-1);
+  --hub-prompt-bg: var(--native-surface-1);
+  --hub-upcoming-bg: var(--native-surface-elevated);
 }
 
+body.is-app .mobile-hub :is(.hub-cat-card, .hub-fav-card, .recent-song-card, .hub-news-card, .hub-upcoming-card, .hub-prompt-card),
+body.is-native .mobile-hub :is(.hub-cat-card, .hub-fav-card, .recent-song-card, .hub-news-card, .hub-upcoming-card, .hub-prompt-card) {
+  border: 1px solid var(--native-hairline);
+  box-shadow: var(--native-card-shadow);
+}
+
+body.is-app .mobile-hub .hub-section-header,
+body.is-native .mobile-hub .hub-section-header {
+  margin-bottom: 10px;
+}
+
+body.is-app .mobile-hub .hub-section-title,
+body.is-native .mobile-hub .hub-section-title {
+  font-size: 1.02rem;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+
+body.is-app.light-mode.editorial-theme .mobile-hub,
 body.is-native.light-mode.editorial-theme .mobile-hub {
   --hub-card-bg: #fffdf9;
   --hub-prompt-bg: #fffdf9;
+  --hub-upcoming-bg: #fffdf9;
 }

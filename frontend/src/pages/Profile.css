@@ -2321,3 +2321,51 @@ body.is-native.light-mode .email-btn {
   border-color: var(--native-accent-border);
   color: var(--native-accent-text);
 }
+
+/* Unslop Refinement Pass — Strip neon cyan glows & gradient card fills (App Mode Only) */
+body.is-app .profile-card,
+body.is-native .profile-card,
+body.is-app .profile-menu-item,
+body.is-native .profile-menu-item,
+body.is-app .profile-stat-card,
+body.is-native .profile-stat-card,
+body.is-app .profile-lang-modal,
+body.is-native .profile-lang-modal,
+body.is-app .profile-support-modal,
+body.is-native .profile-support-modal,
+body.is-app .profile-role-modal,
+body.is-native .profile-role-modal {
+  background: var(--native-surface-1) !important;
+  border: 1px solid var(--native-hairline) !important;
+  box-shadow: var(--native-card-shadow) !important;
+}
+
+body.is-app :is(
+  .profile-avatar-ring,
+  .profile-edit-btn,
+  .profile-save-btn,
+  .support-submit-btn,
+  .custom-role-submit-btn,
+  .role-modal-save-btn,
+  .profile-tab.active,
+  .role-option-card.active,
+  .profile-lang-item.active
+),
+body.is-native :is(
+  .profile-avatar-ring,
+  .profile-edit-btn,
+  .profile-save-btn,
+  .support-submit-btn,
+  .custom-role-submit-btn,
+  .role-modal-save-btn,
+  .profile-tab.active,
+  .role-option-card.active,
+  .profile-lang-item.active
+) {
+  box-shadow: 0 2px 8px var(--native-accent-glow) !important;
+}
+
+body.is-app .profile-display-name,
+body.is-native .profile-display-name {
+  letter-spacing: -0.022em;
+}
