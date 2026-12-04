@@ -2322,36 +2322,19 @@ body.is-native.light-mode .email-btn {
   color: var(--native-accent-text);
 }
 
-/* Unslop Refinement Pass — Strip neon cyan glows & gradient card fills (App Mode Only) */
-body.is-app .profile-card,
-body.is-native .profile-card,
-body.is-app .profile-menu-item,
-body.is-native .profile-menu-item,
-body.is-app .profile-stat-card,
-body.is-native .profile-stat-card,
-body.is-app .profile-lang-modal,
-body.is-native .profile-lang-modal,
-body.is-app .profile-support-modal,
-body.is-native .profile-support-modal,
-body.is-app .profile-role-modal,
-body.is-native .profile-role-modal {
-  background: var(--native-surface-1) !important;
-  border: 1px solid var(--native-hairline) !important;
-  box-shadow: var(--native-card-shadow) !important;
+/* Unslop Refinement Pass — Strip neon cyan glows & gradient card fills (All Surfaces) */
+.profile-card,
+.profile-menu-item,
+.profile-stat-card,
+.profile-lang-modal,
+.profile-support-modal,
+.profile-role-modal {
+  background: var(--unslop-surface, var(--native-surface-1, #11131c)) !important;
+  border: 1px solid var(--unslop-hairline, var(--native-hairline, rgba(255, 255, 255, 0.08))) !important;
+  box-shadow: var(--unslop-shadow-sm, var(--native-card-shadow)) !important;
 }
 
-body.is-app :is(
-  .profile-avatar-ring,
-  .profile-edit-btn,
-  .profile-save-btn,
-  .support-submit-btn,
-  .custom-role-submit-btn,
-  .role-modal-save-btn,
-  .profile-tab.active,
-  .role-option-card.active,
-  .profile-lang-item.active
-),
-body.is-native :is(
+:is(
   .profile-avatar-ring,
   .profile-edit-btn,
   .profile-save-btn,
@@ -2362,10 +2345,9 @@ body.is-native :is(
   .role-option-card.active,
   .profile-lang-item.active
 ) {
-  box-shadow: 0 2px 8px var(--native-accent-glow) !important;
+  box-shadow: 0 2px 8px var(--native-accent-glow, rgba(0, 212, 255, 0.14)) !important;
 }
 
-body.is-app .profile-display-name,
-body.is-native .profile-display-name {
+.profile-display-name {
   letter-spacing: -0.022em;
 }

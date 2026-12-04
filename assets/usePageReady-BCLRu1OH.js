@@ -1,0 +1,1 @@
+import{r as e}from"./rolldown-runtime-QTnfLwEv.js";import{c as t}from"./vendor-glisse-BXl62w7A.js";import{Xt as n}from"./index-DpPkz3I6.js";var r=e(t(),1);function i(e){let t=n(),i=t?.startLoading,a=t?.stopLoading;(0,r.useEffect)(()=>{if(!(!i||!a))return e?i():a(),()=>{a()}},[e,i,a])}export{i as t};

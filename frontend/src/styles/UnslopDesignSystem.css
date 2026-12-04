@@ -1,0 +1,205 @@
+/* ==========================================================================
+   UNSLOP DESIGN SYSTEM — GLOBAL LAYER (Website + PWA + Native iOS/Android)
+   Eliminates AI-generated UI slop:
+     - Strips excessive neon cyan/purple glows & muddy gradient card fills
+     - Establishes crisp matte surfaces + 1px neutral hairline borders
+     - Enforces tight display typography, tabular-nums, and optical alignment
+     - Applies restrained, purposeful 160ms motion across all 4 themes + OLED
+   ========================================================================== */
+
+:root {
+  --unslop-bg: #07080d;
+  --unslop-surface: #11131c;
+  --unslop-surface-2: #161925;
+  --unslop-surface-elevated: #181b28;
+  --unslop-hairline: rgba(255, 255, 255, 0.08);
+  --unslop-hairline-strong: rgba(255, 255, 255, 0.14);
+  --unslop-shadow-sm: 0 2px 10px rgba(0, 0, 0, 0.22);
+  --unslop-shadow-md: 0 8px 24px rgba(0, 0, 0, 0.3);
+  --unslop-focus-ring: 0 0 0 2px rgba(0, 212, 255, 0.24);
+  --unslop-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+
+  /* Override legacy sloppy root tokens globally */
+  --shadow-glow: 0 2px 10px rgba(0, 212, 255, 0.12);
+  --shadow-soft: 0 6px 22px rgba(0, 0, 0, 0.28);
+  --color-accent-cyan-glow: rgba(0, 212, 255, 0.12);
+  --color-accent-gold-glow: rgba(58, 45, 255, 0.12);
+  --glow-color-1: rgba(58, 45, 255, 0.05);
+  --glow-color-2: rgba(0, 212, 255, 0.03);
+}
+
+/* OLED Dark */
+body.oled-mode {
+  --unslop-bg: #000000;
+  --unslop-surface: #0b0c10;
+  --unslop-surface-2: #111218;
+  --unslop-surface-elevated: #14151c;
+  --unslop-hairline: rgba(255, 255, 255, 0.095);
+  --unslop-hairline-strong: rgba(255, 255, 255, 0.16);
+}
+
+/* Classic Light */
+body.light-mode:not(.editorial-theme),
+html[data-theme="light"]:not([data-theme-style="editorial"]) {
+  --unslop-bg: #f6f8fb;
+  --unslop-surface: #ffffff;
+  --unslop-surface-2: #f1f5f9;
+  --unslop-surface-elevated: #ffffff;
+  --unslop-hairline: rgba(15, 23, 42, 0.08);
+  --unslop-hairline-strong: rgba(15, 23, 42, 0.15);
+  --unslop-shadow-sm: 0 1px 4px rgba(15, 23, 42, 0.05);
+  --unslop-shadow-md: 0 6px 20px rgba(15, 23, 42, 0.07);
+  --unslop-focus-ring: 0 0 0 2px rgba(2, 132, 199, 0.22);
+  --shadow-glow: 0 2px 10px rgba(2, 132, 199, 0.1);
+  --shadow-soft: 0 6px 20px rgba(15, 23, 42, 0.07);
+}
+
+/* Editorial Warm Dark */
+body.editorial-theme:not(.light-mode),
+html[data-theme-style="editorial"]:not([data-theme="light"]) {
+  --unslop-bg: #121317;
+  --unslop-surface: #1a1b21;
+  --unslop-surface-2: #21222a;
+  --unslop-surface-elevated: #23242d;
+  --unslop-hairline: rgba(255, 248, 235, 0.085);
+  --unslop-hairline-strong: rgba(255, 248, 235, 0.15);
+  --unslop-focus-ring: 0 0 0 2px rgba(247, 181, 0, 0.24);
+  --shadow-glow: 0 2px 10px rgba(247, 181, 0, 0.12);
+}
+
+/* Editorial Warm Light */
+body.light-mode.editorial-theme,
+html[data-theme="light"][data-theme-style="editorial"] {
+  --unslop-bg: #faf7f1;
+  --unslop-surface: #fffdf9;
+  --unslop-surface-2: #f4eee4;
+  --unslop-surface-elevated: #fffdf9;
+  --unslop-hairline: rgba(120, 82, 26, 0.1);
+  --unslop-hairline-strong: rgba(120, 82, 26, 0.18);
+  --unslop-shadow-sm: 0 1px 4px rgba(92, 60, 14, 0.05);
+  --unslop-shadow-md: 0 6px 20px rgba(92, 60, 14, 0.07);
+  --unslop-focus-ring: 0 0 0 2px rgba(180, 83, 9, 0.22);
+}
+
+/* ── 1. TYPOGRAPHY PASS (Tight display tracking, balanced wrap, tabular numbers) ── */
+h1, h2, h3,
+.hero-title,
+.lp-section-title,
+.page-title,
+.section-title,
+.hub-section-title,
+.settings-section-title,
+.chats-title,
+.church-hub-title,
+.songs-web-title,
+.sw-hero-title {
+  letter-spacing: -0.024em;
+  text-wrap: balance;
+}
+
+.hero-subtitle,
+.lp-section-subtitle,
+.page-subtitle {
+  text-wrap: pretty;
+}
+
+:is(
+  .count-badge,
+  .cat-counter,
+  .track-key-badge,
+  .track-bpm-badge,
+  .chat-unread-badge,
+  .chat-time,
+  .profile-stat-value,
+  .news-release-version,
+  .hub-streak-count,
+  .bible-verse-num,
+  .stat-number,
+  .lp-stat-num,
+  .sw-count-pill,
+  .sl-count,
+  .song-number,
+  .bpm-value
+) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── 2. COLOR & GLOW DISCIPLINE (Tame ambient orbs & neon halos globally) ── */
+.landing-page {
+  background: var(--unslop-bg);
+}
+
+.landing-page .glow-orb.purple {
+  background: rgba(99, 102, 241, 0.07);
+  filter: blur(140px);
+}
+
+.landing-page .glow-orb.cyan {
+  background: rgba(0, 212, 255, 0.05);
+  filter: blur(140px);
+}
+
+/* ── 3. MATTE SURFACES & CRISP 1PX BORDERS (Website + PWA + App) ── */
+:is(
+  .lp-feature-card,
+  .lp-card,
+  .feature-card,
+  .about-card,
+  .resource-card,
+  .support-card,
+  .contact-card,
+  .news-card,
+  .media-card,
+  .media-radio-card,
+  .sl-card,
+  .setlist-card,
+  .sw-song-card,
+  .ws-card,
+  .studio-card,
+  .notif-card,
+  .friend-card,
+  .settings-card,
+  .settings-group
+) {
+  border-color: var(--unslop-hairline);
+  box-shadow: var(--unslop-shadow-sm);
+  transition: transform 160ms var(--unslop-ease),
+              border-color 160ms var(--unslop-ease),
+              background-color 160ms var(--unslop-ease),
+              box-shadow 160ms var(--unslop-ease);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(
+    .lp-feature-card,
+    .lp-card,
+    .feature-card,
+    .resource-card,
+    .news-card,
+    .media-card,
+    .sl-card,
+    .setlist-card,
+    .sw-song-card
+  ):hover {
+    border-color: var(--unslop-hairline-strong);
+    box-shadow: var(--unslop-shadow-md);
+  }
+}
+
+/* ── 4. CLEAN FOCUS RINGS & INTERACTIVE RESTRAINT ── */
+:is(input, textarea, select):focus-visible {
+  outline: none;
+  box-shadow: var(--unslop-focus-ring);
+}
+
+:is(button, a, [role="button"]):focus-visible {
+  outline: 2px solid var(--color-accent-cyan, #00d4ff);
+  outline-offset: 2px;
+}
+
+/* ── 5. EDITORIAL LIGHT MODE CLEAN CANVAS (Strip noisy multi-radial wash) ── */
+body.light-mode.editorial-theme #root,
+body.light-mode.editorial-theme .app-container,
+body.light-mode.editorial-theme main {
+  background: var(--unslop-bg) !important;
+}
