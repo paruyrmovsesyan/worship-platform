@@ -6,6 +6,8 @@ import { noteIndex } from '../utils/chordTransposer';
 const GUITAR_SHAPES = {
   // C
   C: { muted: [0], open: [3, 5], fingers: [[1, 3], [2, 2], [4, 1]] },
+  Cadd9: { muted: [0], open: [3], fingers: [[1, 3], [2, 2], [4, 3], [5, 3]] },
+  'C/G': { muted: [], open: [3, 5], fingers: [[0, 3], [1, 3], [2, 2], [4, 1]] },
   Cm: { muted: [0], open: [], fingers: [[1, 3], [2, 5], [3, 5], [4, 4], [5, 3]], base: 3 },
   C7: { muted: [0], open: [5], fingers: [[1, 3], [2, 2], [3, 3], [4, 1]] },
   Cmaj7: { muted: [0], open: [3, 5], fingers: [[1, 3], [2, 2]] },
@@ -13,14 +15,18 @@ const GUITAR_SHAPES = {
   // C# / Db
   'C#': { muted: [0], open: [], fingers: [[1, 4], [2, 6], [3, 6], [4, 6], [5, 4]], base: 4 },
   'C#m': { muted: [0], open: [], fingers: [[1, 4], [2, 6], [3, 6], [4, 5], [5, 4]], base: 4 },
+  'C#m7': { muted: [0], open: [], fingers: [[1, 4], [2, 6], [3, 4], [4, 5], [5, 4]], base: 4 },
   Db: { muted: [0], open: [], fingers: [[1, 4], [2, 6], [3, 6], [4, 6], [5, 4]], base: 4 },
   Dbm: { muted: [0], open: [], fingers: [[1, 4], [2, 6], [3, 6], [4, 5], [5, 4]], base: 4 },
 
   // D
   D: { muted: [0, 1], open: [2], fingers: [[3, 2], [4, 3], [5, 2]] },
+  'D/F#': { muted: [1], open: [2], fingers: [[0, 2], [3, 2], [4, 3], [5, 2]] },
   Dm: { muted: [0, 1], open: [2], fingers: [[3, 2], [4, 3], [5, 1]] },
+  Dm7: { muted: [0, 1], open: [2], fingers: [[3, 2], [4, 1], [5, 1]] },
   D7: { muted: [0, 1], open: [2], fingers: [[3, 2], [4, 1], [5, 2]] },
   Dmaj7: { muted: [0, 1], open: [2], fingers: [[3, 2], [4, 2], [5, 2]] },
+  Dsus2: { muted: [0, 1], open: [2, 5], fingers: [[3, 2], [4, 3]] },
   Dsus4: { muted: [0, 1], open: [2], fingers: [[3, 2], [4, 3], [5, 3]] },
 
   // D# / Eb
@@ -32,6 +38,7 @@ const GUITAR_SHAPES = {
   // E
   E: { muted: [], open: [0, 4, 5], fingers: [[1, 2], [2, 2], [3, 1]] },
   Em: { muted: [], open: [0, 3, 4, 5], fingers: [[1, 2], [2, 2]] },
+  Em7: { muted: [], open: [0, 3], fingers: [[1, 2], [2, 2], [4, 3], [5, 3]] },
   E7: { muted: [], open: [0, 2, 4, 5], fingers: [[1, 2], [3, 1]] },
   Esus4: { muted: [], open: [0, 4, 5], fingers: [[1, 2], [2, 2], [3, 2]] },
 
@@ -44,11 +51,13 @@ const GUITAR_SHAPES = {
   // F# / Gb
   'F#': { muted: [], open: [], fingers: [[0, 2], [1, 4], [2, 4], [3, 3], [4, 2], [5, 2]], base: 2 },
   'F#m': { muted: [], open: [], fingers: [[0, 2], [1, 4], [2, 4], [3, 2], [4, 2], [5, 2]], base: 2 },
+  'F#m7': { muted: [], open: [], fingers: [[0, 2], [1, 4], [2, 2], [3, 2], [4, 2], [5, 2]], base: 2 },
   Gb: { muted: [], open: [], fingers: [[0, 2], [1, 4], [2, 4], [3, 3], [4, 2], [5, 2]], base: 2 },
   Gbm: { muted: [], open: [], fingers: [[0, 2], [1, 4], [2, 4], [3, 2], [4, 2], [5, 2]], base: 2 },
 
   // G
   G: { muted: [], open: [2, 3, 4], fingers: [[0, 3], [1, 2], [5, 3]] },
+  'G/B': { muted: [0], open: [2, 3], fingers: [[1, 2], [4, 3], [5, 3]] },
   Gm: { muted: [], open: [], fingers: [[0, 3], [1, 5], [2, 5], [3, 3], [4, 3], [5, 3]], base: 3 },
   G7: { muted: [], open: [2, 3, 4], fingers: [[0, 3], [1, 2], [5, 1]] },
   Gsus4: { muted: [], open: [2, 3], fingers: [[0, 3], [1, 3], [4, 1], [5, 3]] },
@@ -61,7 +70,9 @@ const GUITAR_SHAPES = {
 
   // A
   A: { muted: [0], open: [1, 5], fingers: [[2, 2], [3, 2], [4, 2]] },
+  Asus2: { muted: [0], open: [1, 4, 5], fingers: [[2, 2], [3, 2]] },
   Am: { muted: [0], open: [1, 5], fingers: [[2, 2], [3, 2], [4, 1]] },
+  Am7: { muted: [0], open: [1, 3, 5], fingers: [[2, 2], [4, 1]] },
   A7: { muted: [0], open: [1, 3, 5], fingers: [[2, 2], [4, 2]] },
   Asus4: { muted: [0], open: [1, 5], fingers: [[2, 2], [3, 2], [4, 3]] },
 
@@ -74,14 +85,21 @@ const GUITAR_SHAPES = {
   // B
   B: { muted: [0], open: [], fingers: [[1, 2], [2, 4], [3, 4], [4, 4], [5, 2]], base: 2 },
   Bm: { muted: [0], open: [], fingers: [[1, 2], [2, 4], [3, 4], [4, 3], [5, 2]], base: 2 },
+  Bm7: { muted: [0], open: [3], fingers: [[1, 2], [2, 4], [4, 3], [5, 2]] },
   B7: { muted: [0], open: [5], fingers: [[1, 2], [2, 1], [3, 2], [4, 0]] }
 };
 
 function getGuitarShape(chordStr) {
   if (!chordStr) return GUITAR_SHAPES.C;
 
-  // 1. Strip slash part e.g. "C/E" -> "C", "D/F#" -> "D"
-  const cleanChord = String(chordStr).split('/')[0].trim();
+  // 0. Exact lookup including worship slash chords (D/F#, G/B, C/G)
+  const rawChord = String(chordStr).trim();
+  if (GUITAR_SHAPES[rawChord]) {
+    return GUITAR_SHAPES[rawChord];
+  }
+
+  // 1. Strip slash part e.g. "C/E" -> "C"
+  const cleanChord = rawChord.split('/')[0].trim();
 
   // 2. Direct lookup if exact shape exists
   if (GUITAR_SHAPES[cleanChord]) {

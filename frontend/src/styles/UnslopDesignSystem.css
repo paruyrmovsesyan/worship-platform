@@ -203,3 +203,40 @@ body.light-mode.editorial-theme .app-container,
 body.light-mode.editorial-theme main {
   background: var(--unslop-bg) !important;
 }
+
+/* ── 6. MODALS, SHEETS & DRAWERS UNSLOP POLISH (SongView, Bible, Setlists, Planner, Chat, Offline) ── */
+:is(
+  .sv-tools-drawer,
+  .sv-modal-card,
+  .sv-chord-popover,
+  .bible-aa-popover,
+  .bible-modal-card,
+  .bible-sheet,
+  .vsc-modal,
+  .sla-modal,
+  .sp-modal,
+  .chat-modal,
+  .offline-storage-manager,
+  .osm-metric-card
+) {
+  border-color: var(--unslop-hairline);
+  box-shadow: var(--unslop-shadow-md);
+}
+
+.osm-metric-value,
+.sv-autoscroll-speed {
+  font-variant-numeric: tabular-nums;
+}
+
+.bible-verse-parallel {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--unslop-hairline);
+  opacity: 0.86;
+}
+
+.sv-autoscroll-btn.is-bpm-active {
+  background: var(--native-accent-soft, rgba(0, 212, 255, 0.14));
+  color: var(--native-accent-text, #7ee8ff);
+  border-radius: 999px;
+}

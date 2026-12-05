@@ -339,6 +339,7 @@ export default function SongView() {
   };
   const [autoScrollActive, setAutoScrollActive] = useState(false);
   const [autoScrollSpeed, setAutoScrollSpeed] = useState(1);
+  const [autoScrollBpmSync, setAutoScrollBpmSync] = useState(true);
   const [chordColor, setChordColor] = useState(() => {
     const saved = localStorage.getItem('chordColor_web');
     if (!saved || saved === '#39d8ff') return '#ffffff';
@@ -426,7 +427,11 @@ export default function SongView() {
 
     let lastTime = performance.now();
     let carry = 0;
-    const pixelsPerSecond = autoScrollSpeed * 24;
+    const parsedBpm = Number.parseInt(song?.bpm, 10);
+    const bpmMultiplier = (autoScrollBpmSync && parsedBpm >= 40 && parsedBpm <= 220)
+      ? Math.min(2.2, Math.max(0.55, parsedBpm / 80))
+      : 1;
+    const pixelsPerSecond = autoScrollSpeed * 24 * bpmMultiplier;
 
     const step = (now) => {
       const dt = Math.min((now - lastTime) / 1000, 0.1);
@@ -435,6 +440,11 @@ export default function SongView() {
       const wholePixels = Math.trunc(carry);
       if (wholePixels >= 1) {
         carry -= wholePixels;
+        const maxScroll = Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
+        if (window.scrollY >= maxScroll - 2 && maxScroll > 0) {
+          setAutoScrollActive(false);
+          return;
+        }
         window.scrollBy({ top: wholePixels, behavior: 'auto' });
       }
       autoScrollRef.current = window.requestAnimationFrame(step);
@@ -447,7 +457,7 @@ export default function SongView() {
         autoScrollRef.current = null;
       }
     };
-  }, [autoScrollActive, autoScrollSpeed]);
+  }, [autoScrollActive, autoScrollSpeed, autoScrollBpmSync, song?.bpm]);
 
   // Inject chord color CSS var
   useEffect(() => {
@@ -2587,6 +2597,17 @@ export default function SongView() {
         >
           +
         </button>
+        {Number.parseInt(song?.bpm, 10) >= 40 && (
+          <button
+            type="button"
+            className={`sv-autoscroll-btn ${autoScrollBpmSync ? 'is-bpm-active' : ''}`}
+            onClick={() => setAutoScrollBpmSync((v) => !v)}
+            title="BPM սինխրոնացում"
+            style={{ width: 'auto', padding: '0 8px', fontSize: '0.72rem', fontWeight: 700, opacity: autoScrollBpmSync ? 1 : 0.55 }}
+          >
+            ♩ {Number.parseInt(song.bpm, 10)}
+          </button>
+        )}
         <button
           type="button"
           className="sv-autoscroll-stop"

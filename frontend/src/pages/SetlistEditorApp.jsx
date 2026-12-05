@@ -2482,6 +2482,27 @@ export default function SetlistEditorApp() {
                           {item.duration ? (
                             <span className="sla-bpm-pill">{item.duration}ր</span>
                           ) : null}
+                          <button
+                            type="button"
+                            className="sla-bpm-pill sla-bpm-pill--interactive"
+                            style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              triggerHaptic('light');
+                              const yt = item.youtube_url || item.youtube_link || '';
+                              if (yt) {
+                                window.open(yt, '_blank', 'noopener,noreferrer');
+                              } else {
+                                const q = encodeURIComponent(
+                                  `${getLocalizedTitle(item, language)} ${item.artist || item.song_artist || ''} worship`.trim()
+                                );
+                                window.open(`https://www.youtube.com/results?search_query=${q}`, '_blank', 'noopener,noreferrer');
+                              }
+                            }}
+                            title={language === 'ru' ? 'Репетиция (YouTube)' : language === 'en' ? 'Rehearsal (YouTube)' : 'Փորձ (YouTube)'}
+                          >
+                            ▶ {language === 'ru' ? 'Репетиция' : language === 'en' ? 'Rehearse' : 'Փորձ'}
+                          </button>
                         </div>
                       </div>
                     </div>

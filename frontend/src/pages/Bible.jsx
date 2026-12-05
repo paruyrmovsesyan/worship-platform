@@ -29,6 +29,44 @@ const VerseShareCardModal = lazyWithRetry(
 const BIBLE_STREAK_KEY = 'wp_bible_streak_v1';
 const BIBLE_PLANS_PROGRESS_KEY = 'wp_bible_plans_progress_v1';
 const BIBLE_ACTIVE_PLAN_KEY = 'wp_bible_active_plan_v1';
+const BIBLE_REMINDER_KEY = 'wp_bible_reminder_v1';
+const BIBLE_REMINDER_NOTIF_ID = 7701;
+
+async function syncBibleDailyReminder(enabled, timeStr, lang) {
+  try {
+    const { Capacitor } = await import('@capacitor/core');
+    if (!Capacitor.isNativePlatform()) return true;
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    await LocalNotifications.cancel({ notifications: [{ id: BIBLE_REMINDER_NOTIF_ID }] }).catch(() => {});
+    if (!enabled) return true;
+    const perm = await LocalNotifications.requestPermissions();
+    if (perm?.display !== 'granted') return false;
+    const [hStr, mStr] = String(timeStr || '08:30').split(':');
+    const hour = Math.max(0, Math.min(23, Number.parseInt(hStr, 10) || 8));
+    const minute = Math.max(0, Math.min(59, Number.parseInt(mStr, 10) || 30));
+    const title = lang === 'ru'
+      ? 'Ежедневное чтение Библии'
+      : lang === 'en'
+        ? 'Daily Bible Reading'
+        : 'Ամենօրյա Աստվածաշնչի ընթերցանություն';
+    const body = lang === 'ru'
+      ? 'Уделите несколько минут Слову и сохраните свою серию дней.'
+      : lang === 'en'
+        ? 'Take a few quiet minutes in Scripture to keep your reading streak alive.'
+        : 'Տրամադրիր մի քանի րոպե Սուրբ Գրքին և պահպանիր քո օրերի շարքը։';
+    await LocalNotifications.schedule({
+      notifications: [{
+        id: BIBLE_REMINDER_NOTIF_ID,
+        title,
+        body,
+        schedule: { on: { hour, minute }, repeats: true, allowWhileIdle: true },
+      }],
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function getTodayIsoDate() {
   const d = new Date();
@@ -155,6 +193,15 @@ export default function Bible() {
 
   const [verses, setVerses] = useState([]);
   const [parallelVerses, setParallelVerses] = useState([]);
+  const [dailyReminder, setDailyReminder] = useState(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(BIBLE_REMINDER_KEY) || 'null');
+      if (saved && typeof saved === 'object') {
+        return { enabled: Boolean(saved.enabled), time: String(saved.time || '08:30') };
+      }
+    } catch { /* ignore */ }
+    return { enabled: false, time: '08:30' };
+  });
   const [effectiveTranslation, setEffectiveTranslation] = useState(translation);
   const [fallbackNotice, setFallbackNotice] = useState('');
   const [loading, setLoading] = useState(true);
@@ -1549,6 +1596,44 @@ export default function Bible() {
               </select>
             )}
           </div>
+
+          <div className="bible-aa-row bible-aa-parallel">
+            <label className="bible-aa-toggle">
+              <input
+                type="checkbox"
+                checked={dailyReminder.enabled}
+                onChange={(e) => {
+                  const enabled = e.target.checked;
+                  const next = { ...dailyReminder, enabled };
+                  setDailyReminder(next);
+                  try { localStorage.setItem(BIBLE_REMINDER_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+                  syncBibleDailyReminder(enabled, next.time, language);
+                }}
+              />
+              <span>
+                {language === 'ru'
+                  ? 'Напоминание о чтении'
+                  : language === 'en'
+                    ? 'Daily reading reminder'
+                    : 'Ամենօրյա հիշեցում'}
+              </span>
+            </label>
+            {dailyReminder.enabled && (
+              <input
+                type="time"
+                value={dailyReminder.time}
+                onChange={(e) => {
+                  const time = e.target.value || '08:30';
+                  const next = { ...dailyReminder, time };
+                  setDailyReminder(next);
+                  try { localStorage.setItem(BIBLE_REMINDER_KEY, JSON.stringify(next)); } catch { /* ignore */ }
+                  syncBibleDailyReminder(true, time, language);
+                }}
+                className="bible-tr-select compact"
+                style={{ maxWidth: '110px', fontVariantNumeric: 'tabular-nums' }}
+              />
+            )}
+          </div>
         </div>
       )}
       </div>
@@ -2622,6 +2707,20 @@ export default function Bible() {
                           </p>
                           {parVerse && (
                             <p className="bible-verse-parallel">
+                              <span
+                                className="bible-parallel-tr-tag"
+                                style={{
+                                  display: 'inline-block',
+                                  fontSize: '0.66rem',
+                                  fontWeight: 700,
+                                  letterSpacing: '0.04em',
+                                  textTransform: 'uppercase',
+                                  opacity: 0.62,
+                                  marginRight: '6px',
+                                }}
+                              >
+                                {translations.find((tr) => tr.id === prefs.parallelTr)?.short || prefs.parallelTr}
+                              </span>
                               <sup className="bible-verse-num">{parVerse.verse}</sup>
                               <span>{parVerse.text}</span>
                             </p>

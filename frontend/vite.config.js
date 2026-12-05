@@ -22,6 +22,12 @@ export default defineConfig({
           if (id.includes('node_modules/glisse')) {
             return 'vendor-glisse';
           }
+          if (id.includes('/src/context/LanguageContext')) {
+            return 'app-i18n';
+          }
+          if (id.includes('/src/utils/bibleData')) {
+            return 'data-bible';
+          }
           return undefined;
         },
       }
