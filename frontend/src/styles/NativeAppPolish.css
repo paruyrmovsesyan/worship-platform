@@ -1412,32 +1412,31 @@ body.is-native .setlists-page .btn-new-set {
   box-shadow: 0 8px 20px var(--native-accent-glow);
 }
 
-/* Bible Sticky Topbar & Controls */
+/* Bible Fixed Topbar & Controls (jitter-free hardware layer) */
 body.is-native .bible-topbar-wrap {
-  top: 6px;
+  top: 0;
 }
 
 body.is-native .bible-topbar {
-  gap: 8px;
-  padding: 10px 12px;
-  border-radius: 18px;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 16px;
   background: var(--native-surface-1);
-  border: 1px solid var(--native-hairline-strong);
-  box-shadow: var(--native-specular), var(--native-card-shadow);
+  border: 1px solid var(--native-hairline);
+  box-shadow: var(--native-card-shadow);
 }
 
 body.is-native .bible-topbar-left {
-  width: 100%;
+  flex: 1 1 auto;
   gap: 6px;
-  max-width: 100%;
   min-width: 0;
   flex-wrap: nowrap;
 }
 
 body.is-native .bible-topbar-right {
-  gap: 6px;
+  gap: 4px;
   max-width: 100%;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 body.is-native .bible-pill-btn {

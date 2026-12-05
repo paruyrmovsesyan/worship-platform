@@ -1330,125 +1330,132 @@ export default function Bible() {
       {/* Top Bar Wrapper (keeps Aa popover floating cleanly without shifting layout) */}
       <div className="bible-topbar-wrap">
       <header className="bible-topbar">
-        <div className="bible-topbar-left">
-          <button
-            type="button"
-            className="bible-pill-btn bible-book-trigger"
-            onClick={() => setShowBookDrawer(true)}
-          >
-            <span className="bible-dot" />
-            <strong>
-              {getBookName(bookId, language)} {chapter}
-            </strong>
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2">
-              <polyline points="6 9 12 15 18 9" />
-            </svg>
-          </button>
-
-          <select
-            className="bible-tr-select"
-            value={translation}
-            onChange={(e) => setTranslation(e.target.value)}
-            aria-label="Bible translation"
-          >
-            {translations.map((tr) => (
-              <option key={tr.id} value={tr.id}>
-                {tr.short} · {tr.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="bible-topbar-center">
-          <SegmentedControl
-            className="wp-glisse-segmented-2-compact"
-            aria-label="Bible section"
-            items={[
-              { value: 'read', label: ui.readTab },
-              { value: 'my', label: ui.myTab },
-            ]}
-            value={activeTab === 'my' ? 'my' : 'read'}
-            onValueChange={(val) => {
-              if (val) setActiveTab(val);
-            }}
-          />
-        </div>
-
-        <div className="bible-topbar-right">
-          {verses.length > 0 && (
+        <div className="bible-topbar-row bible-topbar-row-primary">
+          <div className="bible-topbar-left">
             <button
               type="button"
-              className={`bible-icon-pill ${audioPlaying ? 'active' : ''}`}
-              onClick={() => startAudioRead()}
-              title={language === 'ru' ? 'Слушать главу' : language === 'en' ? 'Listen to chapter' : 'Լսել գլուխը'}
-              aria-label={language === 'ru' ? 'Слушать главу' : language === 'en' ? 'Listen to chapter' : 'Լսել գլուխը'}
+              className="bible-pill-btn bible-book-trigger"
+              onClick={() => setShowBookDrawer(true)}
             >
-              {audioPlaying ? (
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
-                  <rect x="6" y="5" width="4" height="14" rx="1" />
-                  <rect x="14" y="5" width="4" height="14" rx="1" />
-                </svg>
-              ) : (
-                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-                  <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-                  <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-                </svg>
-              )}
+              <span className="bible-dot" />
+              <strong>
+                {getBookName(bookId, language)} {chapter}
+              </strong>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
             </button>
-          )}
-          <button
-            type="button"
-            className={`bible-icon-pill ${multiSelectMode ? 'active' : ''}`}
-            onClick={() => setMultiSelectMode((m) => !m)}
-            title={language === 'ru' ? 'Выбрать несколько стихов' : language === 'en' ? 'Multi-select verses' : 'Ընտրել մի քանի համար'}
-            aria-label={language === 'ru' ? 'Выбрать несколько стихов' : language === 'en' ? 'Multi-select verses' : 'Ընտրել մի քանի համար'}
-          >
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <polyline points="9 11 12 14 22 4" />
-              <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className={`bible-icon-pill ${isChapterBookmarked ? 'is-bookmarked' : ''}`}
-            onClick={toggleChapterBookmark}
-            title={isChapterBookmarked ? ui.bookmarked : ui.bookmarkChapter}
-            aria-label={isChapterBookmarked ? ui.bookmarked : ui.bookmarkChapter}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="16"
-              height="16"
-              fill={isChapterBookmarked ? 'currentColor' : 'none'}
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
+
+            <select
+              className="bible-tr-select"
+              value={translation}
+              onChange={(e) => setTranslation(e.target.value)}
+              aria-label="Bible translation"
             >
-              <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className={`bible-icon-pill ${activeTab === 'search' ? 'active' : ''}`}
-            onClick={() => setActiveTab((prev) => (prev === 'search' ? 'read' : 'search'))}
-            title={ui.search}
-            aria-label={ui.search}
-          >
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-          </button>
-          <button
-            type="button"
-            className={`bible-icon-pill bible-aa-btn ${showAaModal ? 'active' : ''}`}
-            onClick={() => setShowAaModal((s) => !s)}
-            title="Aa"
-          >
-            Aa
-          </button>
+              {translations.map((tr) => (
+                <option key={tr.id} value={tr.id}>
+                  {tr.short} · {tr.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="bible-topbar-primary-actions">
+            <button
+              type="button"
+              className={`bible-icon-pill ${activeTab === 'search' ? 'active' : ''}`}
+              onClick={() => setActiveTab((prev) => (prev === 'search' ? 'read' : 'search'))}
+              title={ui.search}
+              aria-label={ui.search}
+            >
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className={`bible-icon-pill bible-aa-btn ${showAaModal ? 'active' : ''}`}
+              onClick={() => setShowAaModal((s) => !s)}
+              title="Aa"
+            >
+              Aa
+            </button>
+          </div>
+        </div>
+
+        <div className="bible-topbar-row bible-topbar-row-secondary">
+          <div className="bible-topbar-center">
+            <SegmentedControl
+              className="wp-glisse-segmented-2-compact"
+              aria-label="Bible section"
+              items={[
+                { value: 'read', label: ui.readTab },
+                { value: 'my', label: ui.myTab },
+              ]}
+              value={activeTab === 'my' ? 'my' : 'read'}
+              onValueChange={(val) => {
+                if (val) setActiveTab(val);
+              }}
+            />
+          </div>
+
+          <div className="bible-topbar-right bible-tools-cluster">
+            {verses.length > 0 && (
+              <button
+                type="button"
+                className={`bible-icon-pill ${audioPlaying ? 'active' : ''}`}
+                onClick={() => startAudioRead()}
+                title={language === 'ru' ? 'Слушать главу' : language === 'en' ? 'Listen to chapter' : 'Լսել գլուխը'}
+                aria-label={language === 'ru' ? 'Слушать главу' : language === 'en' ? 'Listen to chapter' : 'Լսել գլուխը'}
+              >
+                {audioPlaying ? (
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                    <rect x="6" y="5" width="4" height="14" rx="1" />
+                    <rect x="14" y="5" width="4" height="14" rx="1" />
+                  </svg>
+                ) : (
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+                    <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+                    <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+                  </svg>
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              className={`bible-icon-pill ${multiSelectMode ? 'active' : ''}`}
+              onClick={() => setMultiSelectMode((m) => !m)}
+              title={language === 'ru' ? 'Выбрать несколько стихов' : language === 'en' ? 'Multi-select verses' : 'Ընտրել մի քանի համար'}
+              aria-label={language === 'ru' ? 'Выбрать несколько стихов' : language === 'en' ? 'Multi-select verses' : 'Ընտրել մի քանի համար'}
+            >
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="9 11 12 14 22 4" />
+                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+              </svg>
+            </button>
+            <button
+              type="button"
+              className={`bible-icon-pill ${isChapterBookmarked ? 'is-bookmarked' : ''}`}
+              onClick={toggleChapterBookmark}
+              title={isChapterBookmarked ? ui.bookmarked : ui.bookmarkChapter}
+              aria-label={isChapterBookmarked ? ui.bookmarked : ui.bookmarkChapter}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="15"
+                height="15"
+                fill={isChapterBookmarked ? 'currentColor' : 'none'}
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+              </svg>
+            </button>
+          </div>
         </div>
       </header>
 
