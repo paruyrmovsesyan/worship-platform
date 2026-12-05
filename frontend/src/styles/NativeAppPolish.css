@@ -1412,8 +1412,8 @@ body.is-native .setlists-page .btn-new-set {
   box-shadow: 0 8px 20px var(--native-accent-glow);
 }
 
-/* Bible Fixed Topbar & Controls (jitter-free hardware layer) */
-body.is-native .bible-topbar-wrap {
+/* Bible Scroll-Pinned Topbar & Controls (normal flow at top, fixed on scroll) */
+body.is-native .bible-topbar-wrap.is-pinned {
   top: 0;
 }
 

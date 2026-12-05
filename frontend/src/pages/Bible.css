@@ -7,11 +7,7 @@
 
 body.is-app .bible-page,
 body.wp-standalone-app .bible-page {
-  padding: calc(env(safe-area-inset-top, 0px) + 114px) 14px calc(var(--bottom-nav-total-offset, 88px) + 40px);
-}
-
-body.is-native.is-android .bible-page {
-  padding-top: 110px;
+  padding: 6px 14px calc(var(--bottom-nav-total-offset, 88px) + 40px);
 }
 
 body.is-app .bible-page.has-verse-sheet,
@@ -19,35 +15,53 @@ body.wp-standalone-app .bible-page.has-verse-sheet {
   padding-bottom: calc(var(--bottom-nav-total-offset, 88px) + 215px);
 }
 
-.bible-topbar-wrap {
-  position: sticky;
-  top: 76px;
-  z-index: 30;
-  margin-bottom: 14px;
-  transform: translate3d(0, 0, 0);
-  -webkit-transform: translate3d(0, 0, 0);
-  contain: layout style;
+.bible-topbar-sentinel {
+  width: 100%;
+  height: 1px;
+  pointer-events: none;
+  margin-bottom: -1px;
 }
 
-/* Rock-solid hardware-pinned fixed topbar on Native Apps & PWA (zero scroll jitter) */
-body.is-app .bible-topbar-wrap,
-body.wp-standalone-app .bible-topbar-wrap,
-body.is-native .bible-topbar-wrap {
+.bible-topbar-slot {
+  position: relative;
+  margin-bottom: 14px;
+}
+
+/* Normal flow at top of page (zero sticky jitter) */
+.bible-topbar-wrap {
+  position: relative;
+  z-index: 40;
+}
+
+/* Pinned state ONLY after scrolling past sentinel (hardware-composited fixed layer) */
+.bible-topbar-wrap.is-pinned {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  width: min(calc(100% - 40px), 1280px);
+  transform: translate3d(-50%, 0, 0);
+  -webkit-transform: translate3d(-50%, 0, 0);
+  z-index: 60;
+}
+
+body.is-app .bible-topbar-wrap.is-pinned,
+body.wp-standalone-app .bible-topbar-wrap.is-pinned,
+body.is-native .bible-topbar-wrap.is-pinned {
   position: fixed !important;
   top: 0 !important;
   left: 0 !important;
   right: 0 !important;
-  z-index: 60;
-  margin: 0 !important;
-  padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 10px !important;
-  background: var(--unslop-bg, var(--native-bg, #07080d)) !important;
-  border-bottom: 1px solid var(--unslop-hairline, rgba(255, 255, 255, 0.08));
+  width: 100% !important;
   transform: translate3d(0, 0, 0) !important;
   -webkit-transform: translate3d(0, 0, 0) !important;
-  will-change: auto;
+  z-index: 60;
+  margin: 0 !important;
+  padding: calc(env(safe-area-inset-top, 0px) + 6px) 12px 8px !important;
+  background: var(--unslop-bg, var(--native-bg, #07080d)) !important;
+  border-bottom: 1px solid var(--unslop-hairline, rgba(255, 255, 255, 0.08));
 }
 
-body.is-native.is-android .bible-topbar-wrap {
+body.is-native.is-android .bible-topbar-wrap.is-pinned {
   padding-top: calc(max(env(safe-area-inset-top, 0px), var(--native-safe-top, 0px)) + 6px) !important;
 }
 

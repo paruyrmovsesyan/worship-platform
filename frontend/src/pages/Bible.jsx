@@ -193,6 +193,35 @@ export default function Bible() {
 
   const [verses, setVerses] = useState([]);
   const [parallelVerses, setParallelVerses] = useState([]);
+  const topbarSentinelRef = useRef(null);
+  const topbarWrapRef = useRef(null);
+  const [isTopbarPinned, setIsTopbarPinned] = useState(false);
+  const [topbarHeight, setTopbarHeight] = useState(0);
+
+  useEffect(() => {
+    const sentinel = topbarSentinelRef.current;
+    if (!sentinel || typeof IntersectionObserver === 'undefined') return undefined;
+
+    const isApp = document.body.classList.contains('is-app')
+      || document.body.classList.contains('is-native')
+      || document.body.classList.contains('wp-standalone-app');
+    const rootMarginTop = isApp ? '-6px' : '-76px';
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const shouldPin = !entry.isIntersecting && entry.boundingClientRect.top < (isApp ? 12 : 80);
+        if (shouldPin && topbarWrapRef.current) {
+          const h = topbarWrapRef.current.offsetHeight;
+          if (h > 0) setTopbarHeight(h);
+        }
+        setIsTopbarPinned(shouldPin);
+      },
+      { root: null, rootMargin: `${rootMarginTop} 0px 0px 0px`, threshold: 0 },
+    );
+
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, []);
   const [dailyReminder, setDailyReminder] = useState(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(BIBLE_REMINDER_KEY) || 'null');
@@ -1327,8 +1356,13 @@ export default function Bible() {
 
   return (
     <div className={`bible-page ${isMobileViewport && selectedVerseObj && activeTab === 'read' ? 'has-verse-sheet' : ''}`}>
-      {/* Top Bar Wrapper (keeps Aa popover floating cleanly without shifting layout) */}
-      <div className="bible-topbar-wrap">
+      {/* Scroll Sentinel + Fixed-Height Slot (stays in normal flow at top, pins cleanly on scroll with zero jitter) */}
+      <div ref={topbarSentinelRef} className="bible-topbar-sentinel" aria-hidden="true" />
+      <div
+        className={`bible-topbar-slot ${isTopbarPinned ? 'is-pinned' : ''}`}
+        style={isTopbarPinned && topbarHeight > 0 ? { height: `${topbarHeight}px` } : undefined}
+      >
+      <div ref={topbarWrapRef} className={`bible-topbar-wrap ${isTopbarPinned ? 'is-pinned' : ''}`}>
       <header className="bible-topbar">
         <div className="bible-topbar-row bible-topbar-row-primary">
           <div className="bible-topbar-left">
@@ -1643,6 +1677,7 @@ export default function Bible() {
           </div>
         </div>
       )}
+      </div>
       </div>
 
       {activeTab === 'search' ? (
