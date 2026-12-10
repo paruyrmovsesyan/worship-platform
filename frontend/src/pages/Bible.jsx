@@ -2915,15 +2915,22 @@ export default function Bible() {
                   onClick={() => stepChapter(-1)}
                   disabled={bookId === 1 && chapter === 1}
                 >
-                  ← {ui.prevChapter}
+                  ← {chapter === 1 && bookId > 1
+                    ? `${getBookName(bookId - 1, language)} ${BIBLE_BOOKS.find((b) => b.id === bookId - 1)?.chapters || ''}`
+                    : ui.prevChapter}
                 </button>
+                <span style={{ fontSize: '0.76rem', opacity: 0.65, fontVariantNumeric: 'tabular-nums', fontWeight: 600 }}>
+                  {chapter} / {currentBook.chapters}
+                </span>
                 <button
                   type="button"
                   className="bible-cta-amber"
                   onClick={() => stepChapter(1)}
                   disabled={bookId === 66 && chapter === currentBook.chapters}
                 >
-                  {ui.nextChapter} →
+                  {chapter === currentBook.chapters && bookId < 66
+                    ? `${getBookName(bookId + 1, language)} 1`
+                    : ui.nextChapter} →
                 </button>
               </div>
             </div>

@@ -20,7 +20,14 @@ import { usePwaOfflineGuard } from '../hooks/usePwaOfflineGuard';
 import { useHorizontalDragScroll } from '../hooks/useHorizontalDragScroll';
 import { useFeatureFlags } from '../utils/featureFlags';
 import { PlatformAnnouncementBanner } from '../components/PlatformAnnouncementGuard';
-import { getTodayDevotional, TOPIC_COLLECTIONS } from '../utils/devotionalData';
+import {
+  getTodayDevotional,
+  TOPIC_COLLECTIONS,
+  DAILY_QUOTES,
+  QUOTE_ERAS,
+  BIBLE_WORDS,
+  BIBLICAL_STORY_SERIES,
+} from '../utils/devotionalData';
 import { nativeShare, triggerHaptic } from '../utils/nativeFeatures';
 import './MobileHub.css';
 
@@ -175,6 +182,10 @@ export default function MobileHub() {
   });
   const [bibleSummary, setBibleSummary] = useState(readBibleHubSummary);
   const [votdCopied, setVotdCopied] = useState(false);
+  const [quotesModalOpen, setQuotesModalOpen] = useState(false);
+  const [selectedQuoteEra, setSelectedQuoteEra] = useState('all');
+  const [storyStepIdx, setStoryStepIdx] = useState(0);
+  const [wordOffset, setWordOffset] = useState(0);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
@@ -504,6 +515,11 @@ export default function MobileHub() {
     weekDays.find((d) => d.dateStr === selectedDayStr) || weekDays.find((d) => d.isToday);
   const dailyVerse = todayDevotional.verse;
   const dailyQuote = todayDevotional.quote;
+  const activeBibleWord = BIBLE_WORDS[(todayDevotional.dayOfYear + wordOffset + BIBLE_WORDS.length) % BIBLE_WORDS.length] || BIBLE_WORDS[0];
+  const activeStoryEpisode = BIBLICAL_STORY_SERIES.episodes[storyStepIdx] || BIBLICAL_STORY_SERIES.episodes[0];
+  const filteredQuotes = selectedQuoteEra === 'all'
+    ? DAILY_QUOTES
+    : DAILY_QUOTES.filter((q) => q.era === selectedQuoteEra);
   const activeTopic = TOPIC_COLLECTIONS[activeTopicIdx] || TOPIC_COLLECTIONS[0];
 
   const handleQuickEventRsvp = async (ev) => {
@@ -1486,9 +1502,21 @@ export default function MobileHub() {
           </div>
 
           <div className="hub-quote-card">
-            <span className="hub-quote-label">
-              {language === 'ru' ? 'ЦИТАТА ДНЯ' : language === 'en' ? 'QUOTE OF THE DAY' : 'ՕՐՎԱ ՄԵՋԲԵՐՈՒՄ'}
-            </span>
+            <div className="hub-devotional-card-head">
+              <span className="hub-quote-label">
+                {language === 'ru' ? 'ЦИТАТА ДНЯ' : language === 'en' ? 'QUOTE OF THE DAY' : 'ՕՐՎԱ ՄԵՋԲԵՐՈՒՄ'}
+              </span>
+              <button
+                type="button"
+                className="hub-devotional-link-btn"
+                onClick={() => {
+                  triggerHaptic('light');
+                  setQuotesModalOpen(true);
+                }}
+              >
+                {language === 'ru' ? 'Все цитаты ›' : language === 'en' ? 'All quotes ›' : 'Բոլոր մտքերը ›'}
+              </button>
+            </div>
             <p className="hub-quote-text">«{dailyQuote.text[language] || dailyQuote.text.am}»</p>
             <div className="hub-quote-foot">
               <span>
@@ -1515,7 +1543,184 @@ export default function MobileHub() {
               </button>
             </div>
           </div>
+
+          {/* Biblical Narrative Mini-Series (inspired by myekklesia) */}
+          <div className="hub-devotional-card">
+            <div className="hub-devotional-card-head">
+              <span className="hub-quote-label">
+                {BIBLICAL_STORY_SERIES.seriesTitle[language] || BIBLICAL_STORY_SERIES.seriesTitle.am}
+                {' · '}
+                {activeStoryEpisode.step} / {BIBLICAL_STORY_SERIES.episodes.length}
+              </span>
+              <div className="hub-devotional-stepper">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    setStoryStepIdx((i) => (i - 1 + BIBLICAL_STORY_SERIES.episodes.length) % BIBLICAL_STORY_SERIES.episodes.length);
+                  }}
+                  aria-label="Prev"
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    setStoryStepIdx((i) => (i + 1) % BIBLICAL_STORY_SERIES.episodes.length);
+                  }}
+                  aria-label="Next"
+                >
+                  ›
+                </button>
+              </div>
+            </div>
+            <h4 className="hub-devotional-title">
+              {activeStoryEpisode.title[language] || activeStoryEpisode.title.am}
+            </h4>
+            <p className="hub-devotional-body">
+              {activeStoryEpisode.summary[language] || activeStoryEpisode.summary.am}
+            </p>
+            <div className="hub-quote-foot">
+              <span className="hub-devotional-ref">
+                {activeStoryEpisode.ref[language] || activeStoryEpisode.ref.am}
+              </span>
+              <button
+                type="button"
+                className="hub-quote-share-btn"
+                onClick={() => {
+                  triggerHaptic('light');
+                  guardPath('/bible', () =>
+                    navigate(`/bible?book=${activeStoryEpisode.book}&chapter=${activeStoryEpisode.chapter}`),
+                  );
+                }}
+              >
+                <span>{language === 'ru' ? 'Читать главу ›' : language === 'en' ? 'Read chapter ›' : 'Կարդալ գլուխը ›'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Word from the Bible Dictionary Card */}
+          <div className="hub-devotional-card">
+            <div className="hub-devotional-card-head">
+              <span className="hub-quote-label">
+                {language === 'ru' ? 'СЛОВО ИЗ БИБЛИИ' : language === 'en' ? 'WORD FROM THE BIBLE' : 'ԱՍՏՎԱԾԱՇՆՉՅԱՆ ԲԱՌ'}
+              </span>
+              <div className="hub-devotional-stepper">
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    setWordOffset((w) => w - 1);
+                  }}
+                  aria-label="Prev word"
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerHaptic('light');
+                    setWordOffset((w) => w + 1);
+                  }}
+                  aria-label="Next word"
+                >
+                  ›
+                </button>
+              </div>
+            </div>
+            <h4 className="hub-devotional-title">
+              {activeBibleWord.word[language] || activeBibleWord.word.am}
+            </h4>
+            <p className="hub-devotional-body">
+              {activeBibleWord.meaning[language] || activeBibleWord.meaning.am}
+            </p>
+            <div className="hub-quote-foot">
+              <span className="hub-devotional-ref">
+                {activeBibleWord.ref[language] || activeBibleWord.ref.am}
+              </span>
+              <button
+                type="button"
+                className="hub-quote-share-btn"
+                onClick={() => {
+                  triggerHaptic('light');
+                  guardPath('/bible', () =>
+                    navigate(`/bible?book=${activeBibleWord.book}&chapter=${activeBibleWord.chapter}`),
+                  );
+                }}
+              >
+                <span>{language === 'ru' ? 'В Библии ›' : language === 'en' ? 'Open in Bible ›' : 'Բացել Աստվածաշնչում ›'}</span>
+              </button>
+            </div>
+          </div>
         </section>
+
+        {/* Quotes Library & Era Timeline Sheet */}
+        {quotesModalOpen && (
+          <div className="hub-quotes-overlay" onClick={() => setQuotesModalOpen(false)}>
+            <div className="hub-quotes-sheet" onClick={(e) => e.stopPropagation()}>
+              <div className="hub-quotes-sheet-head">
+                <div>
+                  <span className="hub-quote-label">
+                    {language === 'ru' ? 'БИБЛИОТЕКА ЦИТАТ' : language === 'en' ? 'QUOTES LIBRARY' : 'ՄԵՋԲԵՐՈՒՄՆԵՐԻ ԳՐԱԴԱՐԱՆ'}
+                  </span>
+                  <h3>
+                    {language === 'ru'
+                      ? 'Пять веков проповеди'
+                      : language === 'en'
+                        ? 'Five Centuries of Preaching'
+                        : 'Հինգ դարերի մտքեր'}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  className="hub-quotes-close-btn"
+                  onClick={() => setQuotesModalOpen(false)}
+                  aria-label="Close"
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="hub-quotes-era-row">
+                {QUOTE_ERAS.map((era) => (
+                  <button
+                    key={era.id}
+                    type="button"
+                    className={`hub-quotes-era-chip ${selectedQuoteEra === era.id ? 'is-active' : ''}`}
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setSelectedQuoteEra(era.id);
+                    }}
+                  >
+                    {era.label[language] || era.label.am}
+                  </button>
+                ))}
+              </div>
+              <div className="hub-quotes-list">
+                {filteredQuotes.map((q) => (
+                  <article key={q.id} className="hub-quotes-item">
+                    <p className="hub-quote-text">«{q.text[language] || q.text.am}»</p>
+                    <div className="hub-quote-foot">
+                      <span>{q.author[language] || q.author.am} · {q.years}</span>
+                      <button
+                        type="button"
+                        className="hub-quote-share-btn"
+                        onClick={() =>
+                          nativeShare({
+                            title: q.author[language] || q.author.am,
+                            text: `«${q.text[language] || q.text.am}» — ${q.author[language] || q.author.am}`,
+                          })
+                        }
+                      >
+                        {language === 'ru' ? 'Поделиться' : language === 'en' ? 'Share' : 'Կիսվել'}
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Latest News (Compact Editorial Cards) */}
         {newsItems.length > 0 && (

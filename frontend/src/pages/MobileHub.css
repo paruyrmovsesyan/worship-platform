@@ -2145,3 +2145,179 @@ body.light-mode.editorial-theme .mobile-hub {
   --hub-upcoming-bg: #fffdf9;
   background: var(--unslop-bg, #faf7f1);
 }
+
+/* ── Devotional Story Series, Bible Word & Quotes Library Sheet (myekklesia-inspired) ── */
+.hub-devotional-card {
+  margin-top: 10px;
+  padding: 15px 16px;
+  border-radius: 18px;
+  background: var(--hub-card-bg, var(--unslop-surface, #11131c));
+  border: 1px solid var(--unslop-hairline, rgba(255, 255, 255, 0.08));
+  box-shadow: var(--unslop-shadow-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.hub-devotional-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hub-devotional-link-btn {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--hub-accent, #00d4ff);
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hub-devotional-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hub-devotional-stepper button {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1px solid var(--unslop-hairline, rgba(255, 255, 255, 0.1));
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--color-text-primary);
+  font-size: 0.95rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+body.light-mode .hub-devotional-stepper button {
+  background: rgba(15, 23, 42, 0.04);
+}
+
+.hub-devotional-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 750;
+  color: var(--color-text-primary);
+  letter-spacing: -0.018em;
+}
+
+.hub-devotional-body {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.hub-devotional-ref {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--color-text-tertiary, var(--color-text-secondary));
+  font-variant-numeric: tabular-nums;
+}
+
+.hub-quotes-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(5, 7, 12, 0.72);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 12px;
+}
+
+.hub-quotes-sheet {
+  width: 100%;
+  max-width: 560px;
+  max-height: 82vh;
+  border-radius: 22px;
+  background: var(--unslop-surface, #11131c);
+  border: 1px solid var(--unslop-hairline, rgba(255, 255, 255, 0.1));
+  box-shadow: 0 20px 54px rgba(0, 0, 0, 0.48);
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.hub-quotes-sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.hub-quotes-sheet-head h3 {
+  margin: 4px 0 0;
+  font-size: 1.12rem;
+  font-weight: 800;
+  color: var(--color-text-primary);
+}
+
+.hub-quotes-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid var(--unslop-hairline, rgba(255, 255, 255, 0.12));
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.hub-quotes-era-row {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.hub-quotes-era-row::-webkit-scrollbar {
+  display: none;
+}
+
+.hub-quotes-era-chip {
+  flex-shrink: 0;
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--unslop-hairline, rgba(255, 255, 255, 0.1));
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--color-text-secondary);
+  font-size: 0.74rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.hub-quotes-era-chip.is-active {
+  background: var(--hub-accent-soft, rgba(0, 212, 255, 0.14));
+  border-color: var(--hub-accent-border, rgba(0, 212, 255, 0.35));
+  color: var(--hub-accent, #00d4ff);
+}
+
+.hub-quotes-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  padding-bottom: env(safe-area-inset-bottom, 12px);
+}
+
+.hub-quotes-item {
+  padding: 13px 14px;
+  border-radius: 14px;
+  background: var(--unslop-surface-2, rgba(255, 255, 255, 0.035));
+  border: 1px solid var(--unslop-hairline, rgba(255, 255, 255, 0.08));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
