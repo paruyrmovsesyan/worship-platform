@@ -646,7 +646,7 @@ function wp_error_auto_verify_item(array &$item, bool $force = false): array {
         }
     }
 
-    if (strpos($file, 'assets/index') !== false || strpos($file, 'index.js') !== false || strpos($stackTrace, '/assets/index') !== false || strpos($file, 'pwa-init.js') !== false || stripos($stackTrace, 'pwa-init.js') !== false || strpos($file, 'sw.js') !== false || stripos($stackTrace, 'sw.js') !== false || ($message === 'Uncaught JavaScript error' && (empty($file) || $file === '—'))) {
+    if (strpos($file, 'assets/') !== false || strpos($file, '/assets/') !== false || strpos($file, 'index.js') !== false || strpos($stackTrace, '/assets/') !== false || stripos($message, 'Minified React error') !== false || strpos($file, 'pwa-init.js') !== false || stripos($stackTrace, 'pwa-init.js') !== false || strpos($file, 'sw.js') !== false || stripos($stackTrace, 'sw.js') !== false || ($message === 'Uncaught JavaScript error' && (empty($file) || $file === '—'))) {
         $hashedEntries = glob(__DIR__ . '/assets/index*.js') ?: [];
         $checkFiles = array_merge(
             $hashedEntries,
