@@ -1,0 +1,304 @@
+/* ==========================================================================
+   APP PAGES UNIFIED DESIGN & STRUCTURE SYSTEM (v700)
+   Strictly scoped to `body.is-app` & `body.is-native` so the desktop website
+   remains untouched. Unifies spacing, headers, cards, grouped rows, pills,
+   and 4-way theme contrast across ALL app screens:
+     Home · Songs · SongView · Bible · Setlists · SetlistEditor · Chats ·
+     Chat · ChurchHub · MediaHub · Profile · Friends · Settings ·
+     Notifications · News · ServicePlanner · WorshipStudio
+   ========================================================================== */
+
+body.is-app,
+body.is-native {
+  --app-gutter: 14px;
+  --app-card-radius: 16px;
+  --app-row-radius: 14px;
+  --app-pill-radius: 999px;
+  --app-gap: 10px;
+}
+
+/* ── 1. UNIFIED PAGE CONTAINER RHYTHM & BOTTOM CLEARANCE ── */
+body.is-app :is(
+  .songs-page,
+  .setlists-page,
+  .sla-page,
+  .chats-list-page,
+  .media-page,
+  .settings-page,
+  .friends-page,
+  .notif-page,
+  .service-planner-page,
+  .worship-studio-hub-page
+),
+body.is-native :is(
+  .songs-page,
+  .setlists-page,
+  .sla-page,
+  .chats-list-page,
+  .media-page,
+  .settings-page,
+  .friends-page,
+  .notif-page,
+  .service-planner-page,
+  .worship-studio-hub-page
+) {
+  padding-left: var(--app-gutter);
+  padding-right: var(--app-gutter);
+  padding-bottom: calc(var(--bottom-nav-total-offset, 88px) + 32px);
+  box-sizing: border-box;
+}
+
+/* ── 2. UNIFIED PAGE HEADERS (Crisp typography, zero visual noise) ── */
+body.is-app :is(
+  .songs-header,
+  .setlists-page-header,
+  .pwa-chats-header,
+  .notif-header,
+  .friends-page-header,
+  .sp-header,
+  .wsh-simple-header
+),
+body.is-native :is(
+  .songs-header,
+  .setlists-page-header,
+  .pwa-chats-header,
+  .notif-header,
+  .friends-page-header,
+  .sp-header,
+  .wsh-simple-header
+) {
+  padding-top: 10px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--native-hairline);
+}
+
+body.is-app :is(
+  .songs-header h1,
+  .setlists-page-header h1,
+  .pwa-chats-header h1,
+  .notif-header h1,
+  .friends-page-header h1,
+  .sp-header h1,
+  .wsh-simple-header h1
+),
+body.is-native :is(
+  .songs-header h1,
+  .setlists-page-header h1,
+  .pwa-chats-header h1,
+  .notif-header h1,
+  .friends-page-header h1,
+  .sp-header h1,
+  .wsh-simple-header h1
+) {
+  font-size: 1.32rem;
+  font-weight: 800;
+  letter-spacing: -0.028em;
+  line-height: 1.18;
+  color: var(--native-text);
+}
+
+/* ── 3. UNIFIED MATTE CARD SYSTEM ACROSS ALL PAGES ── */
+body.is-app :is(
+  .sl-card,
+  .sla-desc-card,
+  .sla-section-card,
+  .media-radio-card,
+  .media-video-card,
+  .media-rail-card,
+  .notif-card,
+  .news-list-card,
+  .friends-summary-card,
+  .friends-empty-card,
+  .sp-card,
+  .wsh-strip-card,
+  .wsh-bento-card,
+  .settings-guest-status-card,
+  .settings-guest-inline-card,
+  .bible-card,
+  .sv-tone-capo-card,
+  .sv-inline-metronome-wrap
+),
+body.is-native :is(
+  .sl-card,
+  .sla-desc-card,
+  .sla-section-card,
+  .media-radio-card,
+  .media-video-card,
+  .media-rail-card,
+  .notif-card,
+  .news-list-card,
+  .friends-summary-card,
+  .friends-empty-card,
+  .sp-card,
+  .wsh-strip-card,
+  .wsh-bento-card,
+  .settings-guest-status-card,
+  .settings-guest-inline-card,
+  .bible-card,
+  .sv-tone-capo-card,
+  .sv-inline-metronome-wrap
+) {
+  border-radius: var(--app-card-radius);
+  background: var(--native-surface-1);
+  border: 1px solid var(--native-hairline);
+  box-shadow: var(--native-card-shadow);
+}
+
+/* ── 4. UNIFIED INTERACTIVE LIST ROWS & TACTILE FEEDBACK ── */
+body.is-app :is(
+  .track-list,
+  .sla-item-list,
+  .settings-menu-list,
+  .notif-list,
+  .friend-list,
+  .sp-timeline-list
+),
+body.is-native :is(
+  .track-list,
+  .sla-item-list,
+  .settings-menu-list,
+  .notif-list,
+  .friend-list,
+  .sp-timeline-list
+) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+body.is-app :is(
+  .songs-page .track-item,
+  .sla-song-card,
+  .settings-menu-item,
+  .sp-timeline-item
+),
+body.is-native :is(
+  .songs-page .track-item,
+  .sla-song-card,
+  .settings-menu-item,
+  .sp-timeline-item
+) {
+  border-radius: var(--app-row-radius);
+  background: var(--native-surface-1);
+  border: 1px solid var(--native-hairline);
+  box-shadow: none;
+  transition: transform 150ms var(--wp-ease-out),
+              background-color 150ms var(--wp-ease-out),
+              border-color 150ms var(--wp-ease-out);
+}
+
+body.is-app :is(
+  .songs-page .track-item,
+  .sla-song-card,
+  .settings-menu-item,
+  .sp-timeline-item,
+  .sl-card,
+  .media-radio-card,
+  .notif-card
+):active,
+body.is-native :is(
+  .songs-page .track-item,
+  .sla-song-card,
+  .settings-menu-item,
+  .sp-timeline-item,
+  .sl-card,
+  .media-radio-card,
+  .notif-card
+):active {
+  transform: scale(0.985);
+  background: var(--native-surface-elevated);
+}
+
+/* ── 5. UNIFIED HORIZONTAL FILTER STRIPS (Clean scroll, uniform pills) ── */
+body.is-app :is(
+  .category-scroll-container,
+  .key-scroll-container,
+  .media-cat-list
+),
+body.is-native :is(
+  .category-scroll-container,
+  .key-scroll-container,
+  .media-cat-list
+) {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  gap: 7px;
+}
+
+body.is-app :is(
+  .category-scroll-container,
+  .key-scroll-container,
+  .media-cat-list
+)::-webkit-scrollbar,
+body.is-native :is(
+  .category-scroll-container,
+  .key-scroll-container,
+  .media-cat-list
+)::-webkit-scrollbar {
+  display: none;
+}
+
+/* ── 6. UNIFIED CHAT & MESSAGE INPUT POLISH ── */
+body.is-app .chat-page-container .chat-header,
+body.is-native .chat-page-container .chat-header {
+  background: var(--native-surface-elevated);
+  border-bottom: 1px solid var(--native-hairline);
+  box-shadow: none;
+}
+
+body.is-app .chat-page-container .chat-input-form,
+body.is-native .chat-page-container .chat-input-form {
+  background: var(--native-surface-1);
+  border: 1px solid var(--native-hairline-strong);
+  border-radius: 24px;
+  box-shadow: var(--native-card-shadow);
+}
+
+/* ── 7. UNIFIED BIBLE READER CARD & VERSE SPACING ── */
+body.is-app .bible-reader-card,
+body.is-native .bible-reader-card {
+  border-radius: var(--app-card-radius);
+  background: var(--native-surface-1);
+  border: 1px solid var(--native-hairline);
+  box-shadow: var(--native-card-shadow);
+}
+
+body.is-app .bible-verse-row,
+body.is-native .bible-verse-row {
+  border-radius: 11px;
+  transition: background-color 140ms ease;
+}
+
+body.is-app .bible-reader-footer,
+body.is-native .bible-reader-footer {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--native-hairline);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* ── 8. UNIFIED TABULAR NUMBERS & BADGE ALIGNMENT ── */
+body.is-app :is(
+  .sla-song-num,
+  .sla-key-pill,
+  .sla-bpm-pill,
+  .sla-capo-pill,
+  .sl-song-count,
+  .sp-time-badge,
+  .notif-time
+),
+body.is-native :is(
+  .sla-song-num,
+  .sla-key-pill,
+  .sla-bpm-pill,
+  .sla-capo-pill,
+  .sl-song-count,
+  .sp-time-badge,
+  .notif-time
+) {
+  font-variant-numeric: tabular-nums;
+}

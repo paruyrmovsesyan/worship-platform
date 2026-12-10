@@ -17,6 +17,7 @@ import './styles/NativeAppPolish.css'
 import 'glisse/styles.css'
 import './styles/GlisseLiquidGlass.css'
 import './styles/UnslopDesignSystem.css'
+import './styles/AppPagesRedesign.css'
 
 const prepareNativeRuntime = Capacitor.isNativePlatform()
   ? Promise.all([
