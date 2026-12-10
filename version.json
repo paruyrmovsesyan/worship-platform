@@ -1,8 +1,8 @@
 {
   "app_version": "5.4.3",
   "web_version": "5.4.3",
-  "asset_version": "706",
-  "build_timestamp": "2026-12-10T23:16:30+04:00",
-  "release_type": "fix",
-  "release_summary": "Worship Pro Studio-ն ամբողջությամբ վերակառուցվեց՝ հեռացվեցին ավելորդ բարդ բաժինները, մնացին 4 աշխատող բեմական գործիքներ (Մետրոնոմ և Ֆոնային Pad, Պրոյեկտոր, Live Բեմ, Պլանավորիչ)՝ մաքուր ու ճիշտ հարմարվող դիզայնով:"
+  "asset_version": "707",
+  "build_timestamp": "2026-12-10T23:37:00+04:00",
+  "release_type": "feat",
+  "release_summary": "Worship Studio-ն ամբողջությամբ վերամշակվեց մաքուր 3-ներդիրով (Պադ և Ռիթմ · Էկրան · Խումբ)՝ սահուն crossfade Ֆոնային Pad (Տաք/Պայծառ/Խորը), ներկառուցված Ամբողջ էկրանով բառերի պրոյեկտոր և Glisse SegmentedControl:"
 }

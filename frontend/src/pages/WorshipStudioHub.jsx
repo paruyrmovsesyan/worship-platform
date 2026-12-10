@@ -1,5 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams } from 'react-router-dom';
+import { SegmentedControl } from 'glisse';
 import { useLanguage } from '../context/LanguageContext';
 import { getLocalizedTitle } from '../utils/titleParser';
 import { useFeatureFlags } from '../utils/featureFlags';
@@ -27,11 +29,38 @@ const PAD_KEYS = [
   { key: 'B', freq: 246.94 },
 ];
 
+const PAD_TEXTURES = [
+  {
+    id: 'warm',
+    label: { am: 'Տաք', ru: 'Тёплый', en: 'Warm' },
+    cutoff: 460,
+    ratios: [1, 1.498, 2, 1.0035],
+    types: ['sine', 'triangle', 'sine', 'sine'],
+    gains: [0.46, 0.24, 0.16, 0.16],
+  },
+  {
+    id: 'shimmer',
+    label: { am: 'Պայծառ', ru: 'Яркий', en: 'Shimmer' },
+    cutoff: 1050,
+    ratios: [1, 1.498, 2, 2.996, 1.005],
+    types: ['sine', 'triangle', 'sine', 'sine', 'triangle'],
+    gains: [0.38, 0.22, 0.2, 0.11, 0.14],
+  },
+  {
+    id: 'deep',
+    label: { am: 'Խորը', ru: 'Глубокий', en: 'Deep' },
+    cutoff: 320,
+    ratios: [0.5, 1, 1.498, 1.003],
+    types: ['sine', 'sine', 'triangle', 'sine'],
+    gains: [0.42, 0.36, 0.2, 0.14],
+  },
+];
+
 const PROJECTION_THEMES = [
-  { id: 'space', label: 'Մութ' },
-  { id: 'purple', label: 'Մանուշակ' },
-  { id: 'ocean', label: 'Օվկիանոս' },
-  { id: 'black', label: 'Սև' },
+  { id: 'space', label: { am: 'Մութ', ru: 'Тёмная', en: 'Dark' } },
+  { id: 'purple', label: { am: 'Մանուշակ', ru: 'Фиолет', en: 'Violet' } },
+  { id: 'ocean', label: { am: 'Օվկիանոս', ru: 'Океан', en: 'Ocean' } },
+  { id: 'black', label: { am: 'Սև', ru: 'Чёрная', en: 'Black' } },
 ];
 
 function isPureChordLine(line) {
@@ -40,11 +69,13 @@ function isPureChordLine(line) {
   return /^([A-G][#b]?(?:m|maj|min|dim|aug|sus\d?|add\d?|\d)*(?:\/[A-G][#b]?)?\s*)+$/.test(trimmed);
 }
 
-function parseProjectionSlides(rawText, loading) {
+function parseProjectionSlides(rawText, loading, lang) {
   if (!rawText || !rawText.trim()) {
     return [{
-      section: 'Պատրաստ',
-      text: loading ? 'Բեռնվում է...' : 'Ընտրեք երգը՝ բառերի սլայդները տեսնելու համար',
+      section: lang === 'ru' ? 'Готово' : lang === 'en' ? 'Ready' : 'Պատրաստ',
+      text: loading
+        ? (lang === 'ru' ? 'Загрузка...' : lang === 'en' ? 'Loading...' : 'Բեռնվում է...')
+        : (lang === 'ru' ? 'Выберите песню для слайдов' : lang === 'en' ? 'Choose a song to show lyrics slides' : 'Ընտրեք երգը՝ բառերի սլայդները տեսնելու համար'),
     }];
   }
   const chunks = rawText.split(/\n\s*\n+/);
@@ -65,7 +96,7 @@ function parseProjectionSlides(rawText, loading) {
       if (clean) lyricLines.push(clean);
     });
     if (lyricLines.length > 0) {
-      if (lyricLines.length > 6) {
+      if (lyricLines.length > 5) {
         for (let i = 0; i < lyricLines.length; i += 4) {
           slides.push({
             section: section ? `${section}${i > 0 ? ` (${Math.floor(i / 4) + 1})` : ''}` : `Սլայդ ${slides.length + 1}`,
@@ -83,7 +114,11 @@ function parseProjectionSlides(rawText, loading) {
   return slides.length > 0 ? slides : [{ section: 'Երգ', text: rawText.trim() }];
 }
 
-const VALID_TABS = ['metronome', 'projection', 'live_stage', 'planner'];
+const normalizeTab = (raw) => {
+  if (raw === 'projection' || raw === 'screen') return 'screen';
+  if (raw === 'live_stage' || raw === 'planner' || raw === 'team') return 'team';
+  return 'pad';
+};
 
 export default function WorshipStudioHub() {
   const navigate = useNavigate();
@@ -92,13 +127,11 @@ export default function WorshipStudioHub() {
   const { isEnabled, isVisible, isSoon } = useFeatureFlags();
   const isAppMode = useIsPWA();
 
-  const normalizeTab = (raw) => (VALID_TABS.includes(raw) ? raw : 'metronome');
   const [activeTab, setActiveTabState] = useState(() => normalizeTab(searchParams.get('tab')));
 
-  // Sync tab with URL
   useEffect(() => {
-    const t = normalizeTab(searchParams.get('tab'));
-    if (t !== activeTab) setActiveTabState(t);
+    const next = normalizeTab(searchParams.get('tab'));
+    if (next !== activeTab) setActiveTabState(next);
   }, [searchParams]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setActiveTab = useCallback((nextTab) => {
@@ -109,27 +142,27 @@ export default function WorshipStudioHub() {
     setSearchParams(nextParams, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  // Songs list + active song (for Projection / BPM / Key)
+  // Ambient Pad Synth (smooth crossfade Web Audio engine)
+  const [padKey, setPadKey] = useState('G');
+  const [padTexture, setPadTexture] = useState('warm');
+  const [padPlaying, setPadPlaying] = useState(false);
+  const [padVolume, setPadVolume] = useState(0.4);
+  const padAudioRef = useRef({ ctx: null, activeVoice: null });
+
+  // Songs & Lyrics Stage
   const [songs, setSongs] = useState([]);
   const [selectedSongId, setSelectedSongId] = useState(() => searchParams.get('song') || '');
   const [songDetail, setSongDetail] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [songQuery, setSongQuery] = useState('');
-  const pickerRef = useRef(null);
-
-  // Ambient Pad Synth (Web Audio API)
-  const [padKey, setPadKey] = useState('G');
-  const [padPlaying, setPadPlaying] = useState(false);
-  const [padVolume, setPadVolume] = useState(0.35);
-  const padAudioRef = useRef({ ctx: null, masterGain: null, nodes: [] });
-
-  // Projection state
   const [projSlideIdx, setProjSlideIdx] = useState(0);
   const [projTheme, setProjTheme] = useState('space');
   const [projBlackout, setProjBlackout] = useState(false);
+  const [fullscreenOpen, setFullscreenOpen] = useState(false);
+  const pickerRef = useRef(null);
 
-  // Close song dropdown on outside click
+  // Close song picker on outside click
   useEffect(() => {
     if (!pickerOpen) return undefined;
     const onDown = (e) => {
@@ -141,7 +174,7 @@ export default function WorshipStudioHub() {
     return () => document.removeEventListener('mousedown', onDown);
   }, [pickerOpen]);
 
-  // Load songs catalog once
+  // Load songs catalog
   useEffect(() => {
     let cancelled = false;
     fetch(`/api.php?lang=${encodeURIComponent(language || 'am')}`)
@@ -184,37 +217,35 @@ export default function WorshipStudioHub() {
     return () => { cancelled = true; };
   }, [selectedSongId, language]);
 
-  // Clean Ambient Pad Audio Engine
-  const stopPad = useCallback(() => {
-    const { ctx, masterGain, nodes } = padAudioRef.current;
-    if (ctx && masterGain) {
-      const now = ctx.currentTime;
-      try {
-        masterGain.gain.cancelScheduledValues(now);
-        masterGain.gain.setTargetAtTime(0.0001, now, 0.2);
-      } catch { /* ignore */ }
-      setTimeout(() => {
-        nodes.forEach((n) => {
-          try { n.stop?.(); n.disconnect?.(); } catch { /* ignore */ }
-        });
-      }, 650);
-    }
-    padAudioRef.current.nodes = [];
-    setPadPlaying(false);
-  }, []);
-
-  const startPad = useCallback((keyName) => {
-    const entry = PAD_KEYS.find((k) => k.key === keyName) || PAD_KEYS[7];
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-
-    // Stop previous oscillators cleanly
-    if (padAudioRef.current.nodes.length > 0) {
-      padAudioRef.current.nodes.forEach((n) => {
+  // Smooth fade-out of an active voice (zero clicks)
+  const fadeOutVoice = useCallback((ctx, voice, fadeSeconds = 0.65) => {
+    if (!ctx || !voice) return;
+    const now = ctx.currentTime;
+    try {
+      voice.masterGain.gain.cancelScheduledValues(now);
+      voice.masterGain.gain.setValueAtTime(Math.max(0.0001, voice.masterGain.gain.value), now);
+      voice.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + fadeSeconds);
+    } catch { /* ignore */ }
+    window.setTimeout(() => {
+      voice.nodes.forEach((n) => {
         try { n.stop?.(); n.disconnect?.(); } catch { /* ignore */ }
       });
-      padAudioRef.current.nodes = [];
-    }
+      try { voice.filter?.disconnect?.(); voice.masterGain?.disconnect?.(); } catch { /* ignore */ }
+    }, Math.round(fadeSeconds * 1000) + 120);
+  }, []);
+
+  const stopPad = useCallback(() => {
+    const { ctx, activeVoice } = padAudioRef.current;
+    fadeOutVoice(ctx, activeVoice, 0.65);
+    padAudioRef.current.activeVoice = null;
+    setPadPlaying(false);
+  }, [fadeOutVoice]);
+
+  const startPad = useCallback((keyName, textureId = padTexture) => {
+    const entry = PAD_KEYS.find((k) => k.key === keyName) || PAD_KEYS[7];
+    const preset = PAD_TEXTURES.find((p) => p.id === textureId) || PAD_TEXTURES[0];
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
 
     let ctx = padAudioRef.current.ctx;
     if (!ctx || ctx.state === 'closed') {
@@ -225,63 +256,65 @@ export default function WorshipStudioHub() {
       ctx.resume().catch(() => {});
     }
 
+    // Crossfade out previous voice smoothly
+    if (padAudioRef.current.activeVoice) {
+      fadeOutVoice(ctx, padAudioRef.current.activeVoice, 0.75);
+    }
+
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    filter.frequency.value = 540;
-    filter.Q.value = 0.7;
+    filter.frequency.value = preset.cutoff;
+    filter.Q.value = 0.65;
 
     const masterGain = ctx.createGain();
-    masterGain.gain.setValueAtTime(0.0001, ctx.currentTime);
-    masterGain.gain.setTargetAtTime(Math.max(0.05, padVolume * 0.45), ctx.currentTime, 0.35);
+    const now = ctx.currentTime;
+    masterGain.gain.setValueAtTime(0.0001, now);
+    masterGain.gain.exponentialRampToValueAtTime(Math.max(0.04, padVolume * 0.45), now + 0.8);
 
     filter.connect(masterGain);
     masterGain.connect(ctx.destination);
 
-    // Warm root + fifth + octave + subtle detuned shimmer
-    const ratios = [1, 1.498, 2, 1.004];
-    const types = ['sine', 'triangle', 'sine', 'sine'];
-    const nodes = ratios.map((r, i) => {
+    const nodes = preset.ratios.map((ratio, idx) => {
       const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = types[i];
-      osc.frequency.value = entry.freq * r;
-      g.gain.value = i === 0 ? 0.45 : i === 1 ? 0.26 : 0.16;
-      osc.connect(g);
-      g.connect(filter);
-      osc.start();
+      const gain = ctx.createGain();
+      osc.type = preset.types[idx] || 'sine';
+      osc.frequency.value = entry.freq * ratio;
+      gain.gain.value = preset.gains[idx] ?? 0.16;
+      osc.connect(gain);
+      gain.connect(filter);
+      osc.start(now);
       return osc;
     });
 
-    padAudioRef.current = { ctx, masterGain, nodes };
+    padAudioRef.current.activeVoice = { masterGain, filter, nodes };
     setPadKey(entry.key);
     setPadPlaying(true);
-  }, [padVolume]);
+  }, [padTexture, padVolume, fadeOutVoice]);
 
-  // Live volume update while playing
+  // Live volume adjustment while playing
   useEffect(() => {
-    const { ctx, masterGain } = padAudioRef.current;
-    if (padPlaying && ctx && masterGain) {
+    const { ctx, activeVoice } = padAudioRef.current;
+    if (padPlaying && ctx && activeVoice?.masterGain) {
       try {
-        masterGain.gain.setTargetAtTime(Math.max(0.02, padVolume * 0.45), ctx.currentTime, 0.08);
+        activeVoice.masterGain.gain.setTargetAtTime(Math.max(0.02, padVolume * 0.45), ctx.currentTime, 0.08);
       } catch { /* ignore */ }
     }
   }, [padVolume, padPlaying]);
 
-  // Cleanup pad on unmount
+  // Cleanup audio on unmount
   useEffect(() => () => {
-    const { ctx, nodes } = padAudioRef.current;
-    nodes.forEach((n) => { try { n.stop?.(); } catch { /* ignore */ } });
+    const { ctx, activeVoice } = padAudioRef.current;
+    activeVoice?.nodes?.forEach((n) => { try { n.stop?.(); } catch { /* ignore */ } });
     try { ctx?.close?.(); } catch { /* ignore */ }
   }, []);
 
   const slides = useMemo(
-    () => parseProjectionSlides(songDetail?.lyrics || songDetail?.chords || '', loadingDetail),
-    [songDetail, loadingDetail],
+    () => parseProjectionSlides(songDetail?.lyrics || songDetail?.chords || '', loadingDetail, language),
+    [songDetail, loadingDetail, language],
   );
 
   const activeSlide = slides[projSlideIdx] || slides[0];
 
-  // Broadcast live slide to Projection window
   const sendSlideToHall = useCallback((idx, blackout = false, theme = projTheme) => {
     const target = slides[idx] || slides[0];
     liveStageSync.broadcastProjection?.({
@@ -294,6 +327,40 @@ export default function WorshipStudioHub() {
       totalSlides: slides.length,
     });
   }, [slides, songDetail, language, projTheme]);
+
+  // Keyboard arrows while fullscreen presenter is open
+  useEffect(() => {
+    if (!fullscreenOpen) return undefined;
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        setFullscreenOpen(false);
+      } else if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+        e.preventDefault();
+        setProjSlideIdx((i) => {
+          const next = Math.min(slides.length - 1, i + 1);
+          setProjBlackout(false);
+          sendSlideToHall(next, false);
+          return next;
+        });
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        setProjSlideIdx((i) => {
+          const prev = Math.max(0, i - 1);
+          setProjBlackout(false);
+          sendSlideToHall(prev, false);
+          return prev;
+        });
+      } else if (e.key === 'b' || e.key === 'B') {
+        setProjBlackout((b) => {
+          const nextB = !b;
+          sendSlideToHall(projSlideIdx, nextB);
+          return nextB;
+        });
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [fullscreenOpen, slides.length, projSlideIdx, sendSlideToHall]);
 
   const filteredSongs = useMemo(() => {
     const q = songQuery.trim().toLowerCase();
@@ -308,13 +375,6 @@ export default function WorshipStudioHub() {
     : (language === 'ru' ? 'Выберите песню' : language === 'en' ? 'Choose a song' : 'Ընտրել երգ');
   const activeBpm = Number.parseInt(songDetail?.bpm, 10) || 76;
 
-  const tabs = useMemo(() => ([
-    { id: 'metronome', flag: 'smart_metronome', label: language === 'ru' ? 'Метроном и Pad' : language === 'en' ? 'Metronome & Pad' : 'Մետրոնոմ և Pad' },
-    { id: 'projection', flag: 'lyrics_projection', label: language === 'ru' ? 'Проектор' : language === 'en' ? 'Projector' : 'Պրոյեկտոր' },
-    { id: 'live_stage', flag: 'live_stage_follower', label: language === 'ru' ? 'Live Сцена' : language === 'en' ? 'Live Stage' : 'Live Բեմ' },
-    { id: 'planner', flag: 'service_planner', label: language === 'ru' ? 'План служения' : language === 'en' ? 'Planner' : 'Պլանավորիչ' },
-  ].filter((t) => isVisible(t.flag))), [language, isVisible]);
-
   if (isSoon('pro_studio')) {
     return (
       <div className="worship-studio-hub-page">
@@ -328,7 +388,7 @@ export default function WorshipStudioHub() {
     );
   }
 
-  if (!isEnabled('pro_studio') && tabs.length === 0) {
+  if (!isEnabled('pro_studio')) {
     return (
       <div className="worship-studio-hub-page">
         <FeatureDisabledScreen
@@ -341,9 +401,15 @@ export default function WorshipStudioHub() {
     );
   }
 
+  const tabItems = [
+    { value: 'pad', label: language === 'ru' ? 'Pad и Ритм' : language === 'en' ? 'Pad & BPM' : 'Պադ և Ռիթմ' },
+    { value: 'screen', label: language === 'ru' ? 'Экран' : language === 'en' ? 'Stage Screen' : 'Էկրան' },
+    { value: 'team', label: language === 'ru' ? 'Команда' : language === 'en' ? 'Team' : 'Խումբ' },
+  ];
+
   return (
     <div className={`worship-studio-hub-page ${isAppMode ? 'is-app-surface' : 'is-web-surface'}`}>
-      {/* Clean Top Header */}
+      {/* Clean Top Bar */}
       <header className="wsh-header">
         <div className="wsh-header-left">
           <button
@@ -356,82 +422,55 @@ export default function WorshipStudioHub() {
           </button>
           <div className="wsh-header-title">
             <h1>Worship Studio</h1>
-            {padPlaying && <span className="wsh-live-pill">Pad · {padKey}</span>}
           </div>
         </div>
 
-        {activeTab !== 'planner' && (
-          <div className="wsh-song-picker" ref={pickerRef}>
-            <button
-              type="button"
-              className="wsh-song-trigger"
-              onClick={() => setPickerOpen((o) => !o)}
-            >
-              <span className="wsh-song-trigger-text">{activeSongTitle}</span>
-              <span className="wsh-song-trigger-caret">▾</span>
-            </button>
-
-            {pickerOpen && (
-              <div className="wsh-song-menu">
-                <input
-                  type="text"
-                  className="wsh-song-search"
-                  value={songQuery}
-                  onChange={(e) => setSongQuery(e.target.value)}
-                  placeholder={language === 'ru' ? 'Поиск песни...' : language === 'en' ? 'Search song...' : 'Որոնել երգ...'}
-                  autoFocus
-                />
-                <div className="wsh-song-menu-list">
-                  {filteredSongs.length === 0 ? (
-                    <div className="wsh-song-empty">Երգ չի գտնվել</div>
-                  ) : (
-                    filteredSongs.map((s) => (
-                      <button
-                        key={s.id}
-                        type="button"
-                        className={`wsh-song-option ${String(s.id) === String(selectedSongId) ? 'is-selected' : ''}`}
-                        onClick={() => {
-                          setSelectedSongId(String(s.id));
-                          setPickerOpen(false);
-                          setSongQuery('');
-                        }}
-                      >
-                        <span className="wsh-song-opt-name">{getLocalizedTitle(s.title, language)}</span>
-                        {s.song_key && <span className="wsh-song-opt-key">{s.song_key}</span>}
-                      </button>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
+        {padPlaying && (
+          <button
+            type="button"
+            className="wsh-live-pill"
+            onClick={() => {
+              triggerHaptic('medium');
+              stopPad();
+            }}
+            title={language === 'ru' ? 'Остановить Pad' : language === 'en' ? 'Stop Pad' : 'Կանգնեցնել Pad-ը'}
+          >
+            <span className="wsh-live-dot" />
+            <span>Pad · {padKey}</span>
+            <span className="wsh-live-stop">⏹</span>
+          </button>
         )}
       </header>
 
-      {/* Clean 4-Tab Bar */}
-      <nav className="wsh-tabs" aria-label="Studio tools">
-        {tabs.map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            className={`wsh-tab-btn ${activeTab === tab.id ? 'is-active' : ''}`}
-            onClick={() => setActiveTab(tab.id)}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </nav>
+      {/* Clean 3-Tab Segmented Switcher */}
+      <div className="wsh-segmented-wrap">
+        <SegmentedControl
+          className="wp-glisse-segmented-3"
+          aria-label="Worship Studio sections"
+          items={tabItems}
+          value={activeTab}
+          onValueChange={(val) => {
+            if (val) setActiveTab(val);
+          }}
+        />
+      </div>
 
-      {/* Active Tool Workspace */}
+      {/* Active Workspace */}
       <main className="wsh-body">
-        {/* 1. METRONOME & AMBIENT PAD */}
-        {activeTab === 'metronome' && (
+        {/* 1. AMBIENT PAD & METRONOME */}
+        {activeTab === 'pad' && (
           <div className="wsh-stack">
             <section className={`wsh-card ${padPlaying ? 'is-pad-on' : ''}`}>
               <div className="wsh-card-head">
                 <div>
-                  <h2>Ֆոնային Pad</h2>
-                  <p>Մեղմ աղոթքի և երգերի անցման ֆոն ({padKey})</p>
+                  <h2>{language === 'ru' ? 'Фоновый Pad' : language === 'en' ? 'Ambient Worship Pad' : 'Ֆոնային Pad'}</h2>
+                  <p>
+                    {language === 'ru'
+                      ? 'Плавные переходы между тональностями без щелчков'
+                      : language === 'en'
+                        ? 'Smooth crossfade pads for prayer & song transitions'
+                        : 'Սահուն անցումներով ֆոն՝ աղոթքի և երգերի համար'}
+                  </p>
                 </div>
                 <button
                   type="button"
@@ -439,13 +478,34 @@ export default function WorshipStudioHub() {
                   onClick={() => {
                     triggerHaptic('medium');
                     if (padPlaying) stopPad();
-                    else startPad(padKey);
+                    else startPad(padKey, padTexture);
                   }}
                 >
-                  {padPlaying ? '⏹ Կանգնեցնել' : `▶ Միացնել (${padKey})`}
+                  {padPlaying
+                    ? (language === 'ru' ? '⏹ Стоп' : language === 'en' ? '⏹ Fade Out' : '⏹ Կանգնեցնել')
+                    : (language === 'ru' ? `▶ Вкл (${padKey})` : language === 'en' ? `▶ Play (${padKey})` : `▶ Միացնել (${padKey})`)}
                 </button>
               </div>
 
+              {/* Pad Texture Selector */}
+              <div className="wsh-texture-row">
+                {PAD_TEXTURES.map((tex) => (
+                  <button
+                    key={tex.id}
+                    type="button"
+                    className={`wsh-texture-chip ${padTexture === tex.id ? 'is-active' : ''}`}
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setPadTexture(tex.id);
+                      if (padPlaying) startPad(padKey, tex.id);
+                    }}
+                  >
+                    {tex.label[language] || tex.label.am}
+                  </button>
+                ))}
+              </div>
+
+              {/* 12 Chromatic Key Pads */}
               <div className="wsh-pad-grid">
                 {PAD_KEYS.map((k) => {
                   const selected = padKey === k.key;
@@ -457,7 +517,7 @@ export default function WorshipStudioHub() {
                       onClick={() => {
                         triggerHaptic('light');
                         setPadKey(k.key);
-                        if (padPlaying) startPad(k.key);
+                        if (padPlaying) startPad(k.key, padTexture);
                       }}
                     >
                       {k.key}
@@ -466,8 +526,9 @@ export default function WorshipStudioHub() {
                 })}
               </div>
 
+              {/* Volume Control */}
               <div className="wsh-pad-vol-row">
-                <span>Ձայն</span>
+                <span>{language === 'ru' ? 'Громкость' : language === 'en' ? 'Volume' : 'Ձայն'}</span>
                 <input
                   type="range"
                   min="0.05"
@@ -481,11 +542,12 @@ export default function WorshipStudioHub() {
               </div>
             </section>
 
+            {/* Clean Metronome Section */}
             <section className="wsh-card">
               <div className="wsh-card-head">
                 <div>
-                  <h2>Մետրոնոմ (BPM)</h2>
-                  <p>{songDetail ? `${activeSongTitle} · ${activeBpm} BPM` : 'Ճշգրիտ ռիթմ և Tap Tempo'}</p>
+                  <h2>{language === 'ru' ? 'Метроном (BPM)' : language === 'en' ? 'Metronome (BPM)' : 'Մետրոնոմ (BPM)'}</h2>
+                  <p>{language === 'ru' ? 'Точный ритм и Tap Tempo' : language === 'en' ? 'Precision click & Tap Tempo' : 'Ճշգրիտ ռիթմ և Tap Tempo'}</p>
                 </div>
               </div>
               <SmartMetronome initialBpm={activeBpm} enableScreenPulse />
@@ -493,22 +555,87 @@ export default function WorshipStudioHub() {
           </div>
         )}
 
-        {/* 2. PROJECTION CONTROLLER */}
-        {activeTab === 'projection' && (
+        {/* 2. STAGE LYRICS & FULLSCREEN PRESENTER */}
+        {activeTab === 'screen' && (
           <div className="wsh-stack">
+            {/* Song Picker inside Screen Tab */}
+            <div className="wsh-song-picker-card" ref={pickerRef}>
+              <button
+                type="button"
+                className="wsh-song-trigger"
+                onClick={() => setPickerOpen((o) => !o)}
+              >
+                <span className="wsh-song-trigger-label">
+                  {language === 'ru' ? 'Песня:' : language === 'en' ? 'Song:' : 'Երգ՝'}
+                </span>
+                <span className="wsh-song-trigger-text">{activeSongTitle}</span>
+                <span className="wsh-song-trigger-caret">▾</span>
+              </button>
+
+              {pickerOpen && (
+                <div className="wsh-song-menu">
+                  <input
+                    type="text"
+                    className="wsh-song-search"
+                    value={songQuery}
+                    onChange={(e) => setSongQuery(e.target.value)}
+                    placeholder={language === 'ru' ? 'Поиск песни...' : language === 'en' ? 'Search song...' : 'Որոնել երգ...'}
+                    autoFocus
+                  />
+                  <div className="wsh-song-menu-list">
+                    {filteredSongs.length === 0 ? (
+                      <div className="wsh-song-empty">
+                        {language === 'ru' ? 'Песни не найдены' : language === 'en' ? 'No songs found' : 'Երգ չի գտնվել'}
+                      </div>
+                    ) : (
+                      filteredSongs.map((s) => (
+                        <button
+                          key={s.id}
+                          type="button"
+                          className={`wsh-song-option ${String(s.id) === String(selectedSongId) ? 'is-selected' : ''}`}
+                          onClick={() => {
+                            setSelectedSongId(String(s.id));
+                            setPickerOpen(false);
+                            setSongQuery('');
+                          }}
+                        >
+                          <span className="wsh-song-opt-name">{getLocalizedTitle(s.title, language)}</span>
+                          {s.song_key && <span className="wsh-song-opt-key">{s.song_key}</span>}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
             <section className="wsh-card">
               <div className="wsh-card-head">
                 <div>
-                  <h2>Էկրանի Պրոյեկտոր</h2>
+                  <h2>{language === 'ru' ? 'Экран текста' : language === 'en' ? 'Stage Lyrics' : 'Բառերի Էկրան'}</h2>
                   <p>{activeSongTitle} · {projSlideIdx + 1} / {slides.length}</p>
                 </div>
-                <button
-                  type="button"
-                  className="wsh-secondary-btn"
-                  onClick={() => window.open('/live-projection', '_blank', 'noopener,noreferrer')}
-                >
-                  Բացել էկրանը ↗
-                </button>
+                <div className="wsh-head-actions">
+                  <button
+                    type="button"
+                    className="wsh-primary-btn"
+                    onClick={() => {
+                      triggerHaptic('light');
+                      setFullscreenOpen(true);
+                    }}
+                  >
+                    ⛶ {language === 'ru' ? 'На весь экран' : language === 'en' ? 'Fullscreen' : 'Ամբողջ էկրան'}
+                  </button>
+                  {!isAppMode && (
+                    <button
+                      type="button"
+                      className="wsh-secondary-btn"
+                      onClick={() => window.open('/live-projection', '_blank', 'noopener,noreferrer')}
+                    >
+                      ↗ {language === 'ru' ? 'Окно' : language === 'en' ? 'External' : 'Արտաքին'}
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className={`wsh-proj-preview theme-${projTheme} ${projBlackout ? 'is-blackout' : ''}`}>
@@ -528,7 +655,7 @@ export default function WorshipStudioHub() {
                     sendSlideToHall(next, false);
                   }}
                 >
-                  ‹ Նախորդ
+                  ‹ {language === 'ru' ? 'Назад' : language === 'en' ? 'Prev' : 'Նախորդ'}
                 </button>
                 <button
                   type="button"
@@ -539,7 +666,9 @@ export default function WorshipStudioHub() {
                     sendSlideToHall(projSlideIdx, nextB);
                   }}
                 >
-                  {projBlackout ? 'Ցույց տալ' : 'Սև էկրան'}
+                  {projBlackout
+                    ? (language === 'ru' ? 'Показать' : language === 'en' ? 'Show' : 'Ցույց տալ')
+                    : (language === 'ru' ? 'Чёрный' : language === 'en' ? 'Blackout' : 'Սև էկրան')}
                 </button>
                 <button
                   type="button"
@@ -552,7 +681,7 @@ export default function WorshipStudioHub() {
                     sendSlideToHall(next, false);
                   }}
                 >
-                  Հաջորդ ›
+                  {language === 'ru' ? 'Далее' : language === 'en' ? 'Next' : 'Հաջորդ'} ›
                 </button>
               </div>
 
@@ -567,7 +696,7 @@ export default function WorshipStudioHub() {
                       sendSlideToHall(projSlideIdx, projBlackout, th.id);
                     }}
                   >
-                    {th.label}
+                    {th.label[language] || th.label.am}
                   </button>
                 ))}
               </div>
@@ -596,28 +725,96 @@ export default function WorshipStudioHub() {
           </div>
         )}
 
-        {/* 3. LIVE STAGE SYNC */}
-        {activeTab === 'live_stage' && (
+        {/* 3. TEAM LIVE STAGE & PLANNER */}
+        {activeTab === 'team' && (
           <div className="wsh-stack">
             <section className="wsh-card">
               <div className="wsh-card-head">
                 <div>
-                  <h2>Խմբի Ուղիղ Կապ (Live Բեմ)</h2>
-                  <p>Միացրեք թիմի հեռախոսները մեկ սեսիայում՝ սինխրոն անցումների համար</p>
+                  <h2>{language === 'ru' ? 'Синхронизация группы (Live)' : language === 'en' ? 'Band Live Sync' : 'Խմբի Ուղիղ Կապ (Live Բեմ)'}</h2>
+                  <p>
+                    {language === 'ru'
+                      ? 'Лидер создаёт код сессии, остальные музыканты подключаются к нему'
+                      : language === 'en'
+                        ? 'Leader creates a session code; band members join to stay in sync'
+                        : 'Առաջնորդը բացում է սեսիայի կոդ, իսկ խմբի անդամները միանում են նույն երգին'}
+                  </p>
                 </div>
               </div>
               <LiveStageBar songId={selectedSongId} songTitle={activeSongTitle} />
             </section>
-          </div>
-        )}
 
-        {/* 4. SERVICE PLANNER */}
-        {activeTab === 'planner' && (
-          <div className="wsh-planner-wrap">
-            <ServicePlanner embedded />
+            {isVisible('service_planner') && (
+              <div className="wsh-planner-wrap">
+                <ServicePlanner embedded />
+              </div>
+            )}
           </div>
         )}
       </main>
+
+      {/* Native In-App Fullscreen Lyrics Presenter */}
+      {fullscreenOpen && createPortal(
+        <div
+          className={`wsh-fullscreen-stage theme-${projTheme} ${projBlackout ? 'is-blackout' : ''}`}
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="wsh-fs-top">
+            <span className="wsh-fs-meta">
+              {activeSongTitle} · {projSlideIdx + 1} / {slides.length}
+            </span>
+            <div className="wsh-fs-actions">
+              <button
+                type="button"
+                className="wsh-fs-btn"
+                onClick={() => {
+                  const nextB = !projBlackout;
+                  setProjBlackout(nextB);
+                  sendSlideToHall(projSlideIdx, nextB);
+                }}
+              >
+                {projBlackout ? 'Ցույց տալ' : 'Սև'}
+              </button>
+              <button
+                type="button"
+                className="wsh-fs-btn"
+                onClick={() => setFullscreenOpen(false)}
+                aria-label="Փակել"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+
+          <div
+            className="wsh-fs-canvas"
+            onClick={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const isLeft = e.clientX - rect.left < rect.width * 0.35;
+              if (isLeft) {
+                const prev = Math.max(0, projSlideIdx - 1);
+                setProjSlideIdx(prev);
+                setProjBlackout(false);
+                sendSlideToHall(prev, false);
+              } else {
+                const next = Math.min(slides.length - 1, projSlideIdx + 1);
+                setProjSlideIdx(next);
+                setProjBlackout(false);
+                sendSlideToHall(next, false);
+              }
+            }}
+          >
+            {!projBlackout && (
+              <>
+                <span className="wsh-fs-section">{activeSlide?.section}</span>
+                <p className="wsh-fs-lyrics">{activeSlide?.text}</p>
+              </>
+            )}
+          </div>
+        </div>,
+        document.body,
+      )}
     </div>
   );
 }
