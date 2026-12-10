@@ -149,7 +149,6 @@ body.is-native :is(
 body.is-app :is(
   .track-list,
   .sla-item-list,
-  .settings-menu-list,
   .notif-list,
   .friend-list,
   .sp-timeline-list
@@ -157,7 +156,6 @@ body.is-app :is(
 body.is-native :is(
   .track-list,
   .sla-item-list,
-  .settings-menu-list,
   .notif-list,
   .friend-list,
   .sp-timeline-list
@@ -170,13 +168,11 @@ body.is-native :is(
 body.is-app :is(
   .songs-page .track-item,
   .sla-song-card,
-  .settings-menu-item,
   .sp-timeline-item
 ),
 body.is-native :is(
   .songs-page .track-item,
   .sla-song-card,
-  .settings-menu-item,
   .sp-timeline-item
 ) {
   border-radius: var(--app-row-radius);
@@ -191,7 +187,6 @@ body.is-native :is(
 body.is-app :is(
   .songs-page .track-item,
   .sla-song-card,
-  .settings-menu-item,
   .sp-timeline-item,
   .sl-card,
   .media-radio-card,
@@ -200,7 +195,6 @@ body.is-app :is(
 body.is-native :is(
   .songs-page .track-item,
   .sla-song-card,
-  .settings-menu-item,
   .sp-timeline-item,
   .sl-card,
   .media-radio-card,
@@ -208,6 +202,128 @@ body.is-native :is(
 ):active {
   transform: scale(0.985);
   background: var(--native-surface-elevated);
+}
+
+/* ── 4B. SETTINGS PAGE — CLEAN iOS-STYLE GROUPED INSET MENU & BUTTONS ── */
+body.is-app .settings-menu-list,
+body.is-native .settings-menu-list {
+  display: block;
+  padding: 0;
+  border-radius: 16px;
+  background: var(--native-surface-1);
+  border: 1px solid var(--native-hairline);
+  box-shadow: var(--native-card-shadow);
+  overflow: hidden;
+}
+
+body.is-app .settings-menu-item,
+body.is-native .settings-menu-item {
+  width: 100%;
+  min-height: 52px;
+  padding: 12px 15px;
+  border: none;
+  border-radius: 0;
+  border-bottom: 1px solid var(--native-hairline);
+  background: transparent;
+  box-shadow: none;
+  color: var(--native-text);
+  font-size: 0.94rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  transition: background-color 140ms ease;
+}
+
+body.is-app .settings-menu-item:last-child,
+body.is-native .settings-menu-item:last-child {
+  border-bottom: none;
+}
+
+body.is-app .settings-menu-item:active,
+body.is-native .settings-menu-item:active {
+  transform: none;
+  background: var(--native-surface-press);
+}
+
+body.is-app .settings-menu-item.active,
+body.is-native .settings-menu-item.active {
+  background: var(--native-accent-soft);
+}
+
+body.is-app .settings-menu-item .menu-icon,
+body.is-native .settings-menu-item .menu-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--native-surface-2);
+  border: 1px solid var(--native-hairline);
+  flex-shrink: 0;
+}
+
+body.is-app .settings-menu-item .menu-chevron,
+body.is-native .settings-menu-item .menu-chevron {
+  width: 18px;
+  height: 18px;
+  stroke: var(--native-text-3);
+  flex-shrink: 0;
+}
+
+body.is-app .settings-btn,
+body.is-native .settings-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  border: 1px solid transparent;
+  background: var(--native-accent-grad);
+  color: var(--native-accent-on);
+  box-shadow: 0 2px 10px var(--native-accent-glow);
+  transition: transform 140ms ease, opacity 140ms ease, background-color 140ms ease;
+}
+
+body.is-app .settings-btn:active,
+body.is-native .settings-btn:active {
+  transform: scale(0.98);
+}
+
+body.is-app .settings-btn.secondary,
+body.is-native .settings-btn.secondary {
+  background: var(--native-surface-2);
+  border-color: var(--native-hairline-strong);
+  color: var(--native-text);
+  box-shadow: none;
+}
+
+body.is-app .settings-btn.danger,
+body.is-native .settings-btn.danger {
+  background: #dc2626;
+  border-color: transparent;
+  color: #ffffff;
+  box-shadow: 0 2px 10px rgba(220, 38, 38, 0.2);
+}
+
+body.is-app .settings-btn.danger.outline,
+body.is-native .settings-btn.danger.outline {
+  background: rgba(239, 68, 68, 0.1);
+  border-color: rgba(239, 68, 68, 0.34);
+  color: #ef4444;
+  box-shadow: none;
+}
+
+body.is-app .settings-btn.small,
+body.is-native .settings-btn.small {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 0.82rem;
+  border-radius: 10px;
 }
 
 /* ── 5. UNIFIED HORIZONTAL FILTER STRIPS (Clean scroll, uniform pills) ── */
