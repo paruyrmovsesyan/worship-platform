@@ -486,3 +486,42 @@
 .wsh-planner-wrap {
   width: 100%;
 }
+
+/* Mobile & Light Mode Polish */
+@media (max-width: 520px) {
+  .wsh-header {
+    flex-wrap: wrap;
+  }
+
+  .wsh-song-picker {
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .wsh-song-trigger {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .wsh-song-menu {
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-width: calc(100vw - 28px);
+  }
+}
+
+body.light-mode .wsh-card,
+body.light-mode .wsh-icon-btn,
+body.light-mode .wsh-song-trigger,
+body.light-mode .wsh-tab-btn:not(.is-active) {
+  background: var(--unslop-surface, #ffffff);
+  border-color: var(--unslop-hairline, rgba(15, 23, 42, 0.09));
+}
+
+body.light-mode .wsh-pad-key:not(.is-selected):not(.is-sounding),
+body.light-mode .wsh-slide-item:not(.is-live),
+body.light-mode .wsh-secondary-btn:not(.is-danger) {
+  background: var(--unslop-surface-2, #f1f5f9);
+  border-color: var(--unslop-hairline, rgba(15, 23, 42, 0.09));
+}

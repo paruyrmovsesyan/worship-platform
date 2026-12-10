@@ -144,7 +144,7 @@ export default function WorshipStudioHub() {
   // Load songs catalog once
   useEffect(() => {
     let cancelled = false;
-    fetch(`/songs_api.php?action=list&lang=${encodeURIComponent(language || 'am')}`)
+    fetch(`/api.php?lang=${encodeURIComponent(language || 'am')}`)
       .then((r) => r.json())
       .then((data) => {
         if (cancelled) return;
@@ -163,7 +163,7 @@ export default function WorshipStudioHub() {
     if (!selectedSongId) return undefined;
     let cancelled = false;
     setLoadingDetail(true);
-    fetch(`/songs_api.php?action=get&id=${encodeURIComponent(selectedSongId)}&lang=${encodeURIComponent(language || 'am')}`)
+    fetch(`/api.php?id=${encodeURIComponent(selectedSongId)}&lang=${encodeURIComponent(language || 'am')}`)
       .then((r) => r.json())
       .then((data) => {
         if (cancelled) return;
