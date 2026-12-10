@@ -1704,6 +1704,24 @@ export default function SongView() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [setlistNavData, effectiveViewMode, defaultChordsViewMode, hasChords, hasLyrics, pedalMode]);
 
+  const nextSongTransition = useMemo(() => {
+    const nextKey = setlistNavData?.next?.target_key || setlistNavData?.next?.song_key;
+    const curKey = soundingKey || song?.song_key;
+    if (!curKey || !nextKey) return null;
+    const semitones = {
+      C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4,
+      F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11,
+    };
+    const notes = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+    const s1 = semitones[String(curKey).trim().replace(/m$/, '')];
+    const s2 = semitones[String(nextKey).trim().replace(/m$/, '')];
+    if (s1 === undefined || s2 === undefined) return null;
+    const diff = (s2 - s1 + 12) % 12;
+    if (diff === 0) return { from: curKey, to: nextKey, pivot: null, isSame: true, label: `${curKey} ➔ ${nextKey}` };
+    const pivot = `${notes[(s2 + 7) % 12]}7`;
+    return { from: curKey, to: nextKey, pivot, isSame: false, label: `${curKey} ➔ ${pivot} ➔ ${nextKey}` };
+  }, [setlistNavData, soundingKey, song?.song_key]);
+
   if (loading || (!song && authLoading)) {
     return <SongViewSkeleton />;
   }
@@ -1759,24 +1777,6 @@ export default function SongView() {
     setTouchStartX(null);
     setTouchStartY(null);
   };
-
-  const nextSongTransition = useMemo(() => {
-    const nextKey = setlistNavData?.next?.target_key || setlistNavData?.next?.song_key;
-    const curKey = soundingKey || song?.song_key;
-    if (!curKey || !nextKey) return null;
-    const semitones = {
-      C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4,
-      F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11,
-    };
-    const notes = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
-    const s1 = semitones[String(curKey).trim().replace(/m$/, '')];
-    const s2 = semitones[String(nextKey).trim().replace(/m$/, '')];
-    if (s1 === undefined || s2 === undefined) return null;
-    const diff = (s2 - s1 + 12) % 12;
-    if (diff === 0) return { from: curKey, to: nextKey, pivot: null, isSame: true, label: `${curKey} ➔ ${nextKey}` };
-    const pivot = `${notes[(s2 + 7) % 12]}7`;
-    return { from: curKey, to: nextKey, pivot, isSame: false, label: `${curKey} ➔ ${pivot} ➔ ${nextKey}` };
-  }, [setlistNavData, soundingKey, song?.song_key]);
 
   return (
     <>
