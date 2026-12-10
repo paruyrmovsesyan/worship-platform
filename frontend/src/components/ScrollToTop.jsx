@@ -1,6 +1,8 @@
 import { useLayoutEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigationType } from 'react-router-dom';
 import { Capacitor } from '@capacitor/core';
+
+const webScrollPositions = new Map();
 
 const getScrollY = () => Math.max(
   window.scrollY || 0,
@@ -19,6 +21,7 @@ const scrollImmediately = top => {
 
 export default function ScrollToTop() {
   const { pathname } = useLocation();
+  const navType = useNavigationType();
   const isNativeApp = Capacitor.isNativePlatform();
 
   useLayoutEffect(() => {
@@ -51,15 +54,29 @@ export default function ScrollToTop() {
 
   useLayoutEffect(() => {
     if (!isNativeApp) {
+      const saveWebScroll = () => {
+        webScrollPositions.set(pathname, getScrollY());
+      };
+      window.addEventListener('scroll', saveWebScroll, { passive: true });
       if (pathname === '/songs') {
         try {
-          if (sessionStorage.getItem('songs_app_restore_pending') === '1') return undefined;
+          if (sessionStorage.getItem('songs_app_restore_pending') === '1') {
+            return () => window.removeEventListener('scroll', saveWebScroll);
+          }
         } catch {
           // Storage can be unavailable in restricted browser contexts.
         }
       }
-      window.scrollTo(0, 0);
-      return undefined;
+      if (navType === 'POP' && webScrollPositions.has(pathname)) {
+        const savedY = webScrollPositions.get(pathname) || 0;
+        window.requestAnimationFrame(() => window.scrollTo(0, savedY));
+      } else {
+        window.scrollTo(0, 0);
+      }
+      return () => {
+        saveWebScroll();
+        window.removeEventListener('scroll', saveWebScroll);
+      };
     }
 
     const shouldRestore = window.__wpNativeRestoreScrollPath === pathname;

@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
 import { usePwaOfflineGuard } from '../hooks/usePwaOfflineGuard';
 import { triggerHaptic } from '../utils/nativeFeatures';
+import { scheduleCoreRoutePrefetch } from '../utils/routePrefetch';
+import { resilientFetchJson } from '../utils/resilientFetch';
 import { Capacitor } from '@capacitor/core';
 import { TabBar } from 'glisse';
 import './MobileNav.css';
@@ -28,6 +30,11 @@ export default function MobileNav() {
   useEffect(() => {
     setOptimisticTab((prev) => (prev && prev.fromPath !== location.pathname ? null : prev));
   }, [location.pathname]);
+
+  // Warm up primary tab chunks during idle time for instant tab switching
+  useEffect(() => {
+    scheduleCoreRoutePrefetch(Boolean(user));
+  }, [user]);
 
   useEffect(() => {
     const handleFocusIn = (e) => {
@@ -84,6 +91,7 @@ export default function MobileNav() {
   useEffect(() => {
     let intervalId = null;
     let cancelled = false;
+    let activeController = null;
 
     const fetchBadgeCount = async () => {
       if (!user) {
@@ -97,17 +105,22 @@ export default function MobileNav() {
         return;
       }
 
+      activeController?.abort();
+      activeController = new AbortController();
+
       try {
-        const res = await fetch(`/chat_api.php?action=badge_summary&t=${Date.now()}`, {
+        const data = await resilientFetchJson(`/chat_api.php?action=badge_summary&t=${Date.now()}`, {
           cache: 'no-store',
           credentials: 'same-origin',
+          timeoutMs: 8000,
+          retries: 1,
+          signal: activeController.signal,
         });
-        const data = await res.json();
         if (!cancelled && data.ok) {
           setChatBadgeCount(Number(data.total || 0));
         }
-      } catch {
-        if (!cancelled) {
+      } catch (err) {
+        if (!cancelled && err?.name !== 'AbortError') {
           setChatBadgeCount(0);
         }
       }
@@ -132,6 +145,7 @@ export default function MobileNav() {
 
       return () => {
         cancelled = true;
+        activeController?.abort();
         if (intervalId) window.clearInterval(intervalId);
         window.removeEventListener('focus', fetchBadgeCount);
         window.removeEventListener('wp-friendship-updated', fetchBadgeCount);
@@ -141,6 +155,7 @@ export default function MobileNav() {
 
     return () => {
       cancelled = true;
+      activeController?.abort();
       if (intervalId) window.clearInterval(intervalId);
     };
   }, [user]);
