@@ -1760,6 +1760,24 @@ export default function SongView() {
     setTouchStartY(null);
   };
 
+  const nextSongTransition = useMemo(() => {
+    const nextKey = setlistNavData?.next?.target_key || setlistNavData?.next?.song_key;
+    const curKey = soundingKey || song?.song_key;
+    if (!curKey || !nextKey) return null;
+    const semitones = {
+      C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4,
+      F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11,
+    };
+    const notes = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+    const s1 = semitones[String(curKey).trim().replace(/m$/, '')];
+    const s2 = semitones[String(nextKey).trim().replace(/m$/, '')];
+    if (s1 === undefined || s2 === undefined) return null;
+    const diff = (s2 - s1 + 12) % 12;
+    if (diff === 0) return { from: curKey, to: nextKey, pivot: null, isSame: true, label: `${curKey} ➔ ${nextKey}` };
+    const pivot = `${notes[(s2 + 7) % 12]}7`;
+    return { from: curKey, to: nextKey, pivot, isSame: false, label: `${curKey} ➔ ${pivot} ➔ ${nextKey}` };
+  }, [setlistNavData, soundingKey, song?.song_key]);
+
   return (
     <>
     <div key={id} className={`song-view-page ${setlistNavData ? 'has-seq-nav' : ''} ${!isPWA ? 'web-song-pro' : ''} ${isStageFullscreen ? 'is-stage-fullscreen' : ''}`} onTouchStart={handleTouchStart} onTouchEnd={handleTouchEnd} onTouchCancel={handleTouchCancel}>
@@ -2509,6 +2527,84 @@ export default function SongView() {
           hasChords={hasChords}
         />
       )}
+
+      {/* Smart Key Transition Card to Next Song in Setlist */}
+      {setlistNavData?.next && nextSongTransition && (
+        <div
+          className="sv-key-transition-card"
+          style={{
+            margin: '18px 0 12px',
+            padding: '13px 15px',
+            borderRadius: '16px',
+            background: 'var(--native-surface-1, var(--unslop-surface, #11131c))',
+            border: '1px solid var(--native-hairline, rgba(255,255,255,0.09))',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            flexWrap: 'wrap',
+          }}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', minWidth: 0, flex: '1 1 180px' }}>
+            <span style={{ fontSize: '0.7rem', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', opacity: 0.65 }}>
+              {language === 'ru' ? 'Переход к следующей песне' : language === 'en' ? 'Next Song Key Transition' : 'Անցում հաջորդ երգին'}
+              {setlistNavData.next.title ? ` · ${setlistNavData.next.title}` : ''}
+            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', fontVariantNumeric: 'tabular-nums' }}>
+              <span style={{ padding: '3px 9px', borderRadius: '999px', fontSize: '0.82rem', fontWeight: 700, background: 'rgba(255,255,255,0.06)', border: '1px solid var(--native-hairline, rgba(255,255,255,0.1))' }}>
+                {nextSongTransition.from}
+              </span>
+              <span style={{ opacity: 0.55 }}>➔</span>
+              {nextSongTransition.pivot && (
+                <>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      setPopoverChord(nextSongTransition.pivot);
+                      setPopoverPos({ x: rect.left + rect.width / 2, y: rect.top });
+                    }}
+                    title={language === 'ru' ? 'Показать аккорд' : language === 'en' ? 'View chord diagram' : 'Դիտել ակորդի դիագրամը'}
+                    style={{
+                      padding: '3px 10px',
+                      borderRadius: '999px',
+                      fontSize: '0.84rem',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      background: 'var(--native-accent-soft, rgba(0,212,255,0.14))',
+                      border: '1px solid var(--native-accent-border, rgba(0,212,255,0.35))',
+                      color: 'var(--native-accent-text, #7ee8ff)',
+                    }}
+                  >
+                    {nextSongTransition.pivot}
+                  </button>
+                  <span style={{ opacity: 0.55 }}>➔</span>
+                </>
+              )}
+              <span style={{ padding: '3px 9px', borderRadius: '999px', fontSize: '0.82rem', fontWeight: 700, background: 'rgba(255,255,255,0.06)', border: '1px solid var(--native-hairline, rgba(255,255,255,0.1))' }}>
+                {nextSongTransition.to}
+              </span>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigateToSetlistSong(setlistNavData.next)}
+            style={{
+              padding: '8px 14px',
+              borderRadius: '11px',
+              border: 'none',
+              fontSize: '0.82rem',
+              fontWeight: 700,
+              cursor: 'pointer',
+              background: 'var(--native-accent-grad, linear-gradient(135deg, #2563eb, #0ea5e9))',
+              color: 'var(--native-accent-on, #ffffff)',
+              flexShrink: 0,
+            }}
+          >
+            {language === 'ru' ? 'Далее →' : language === 'en' ? 'Next →' : 'Հաջորդը →'}
+          </button>
+        </div>
+      )}
       </div>
 
     {/* Setlist Navigation */}
@@ -2527,7 +2623,10 @@ export default function SongView() {
           onClick={handleSongBack}
           title={t('songView.backToSetlist', 'Վերադառնալ սեթլիստ')}
         >
-          <span className="seq-count">{(setlistNavData.current?.index ?? setlistNavData.index) || 1} / {setlistNavData.total}</span>
+          <span className="seq-count">
+            {(setlistNavData.current?.index ?? setlistNavData.index) || 1} / {setlistNavData.total}
+            {nextSongTransition ? ` · ${nextSongTransition.label}` : ''}
+          </span>
           <span className="seq-title">{setlistNavData.setlist?.name || t('songView.setlistTitle')}</span>
         </div>
         <button 

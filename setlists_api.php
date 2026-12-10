@@ -1622,7 +1622,8 @@ if ($action === 'get_setlist_song_nav' && $method === 'GET') {
     i.target_key,
     i.capo,
     i.position,
-    s.title AS song_title
+    s.title AS song_title,
+    s.song_key AS song_key
   FROM setlist_items i
   LEFT JOIN songs s ON s.id = i.song_id
   WHERE i.setlist_id = ?
@@ -1694,6 +1695,7 @@ if ($action === 'get_setlist_song_nav' && $method === 'GET') {
     "item_id" => (int)$row["id"],
     "id" => (int)$row["song_id"],
     "title" => (string)($row["song_title"] ?? ''),
+    "song_key" => isset($row["song_key"]) && $row["song_key"] !== null ? (string)$row["song_key"] : null,
     "target_key" => $row["target_key"] !== null ? (string)$row["target_key"] : null,
     "capo" => $row["capo"] !== null ? (int)$row["capo"] : null,
     "position" => (int)$row["position"]
