@@ -9,6 +9,7 @@ import { MediaProvider } from './context/MediaContext.jsx'
 import { SongAudioProvider } from './context/SongAudioContext.jsx'
 import { Capacitor } from '@capacitor/core'
 import { initNativeCrashReporter } from './utils/nativeCrashReporter.js'
+import { initOfflineQueueAutoFlush } from './utils/offlineQueue.js'
 import App from './App.jsx'
 import ErrorBoundary from './components/ErrorBoundary.jsx'
 import './index.css'
@@ -18,6 +19,8 @@ import 'glisse/styles.css'
 import './styles/GlisseLiquidGlass.css'
 import './styles/UnslopDesignSystem.css'
 import './styles/AppPagesRedesign.css'
+
+initOfflineQueueAutoFlush();
 
 const prepareNativeRuntime = Capacitor.isNativePlatform()
   ? Promise.all([

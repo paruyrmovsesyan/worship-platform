@@ -771,6 +771,38 @@ export default function MobileHub() {
                     : 'Երգեր չեն գտնվել'}
                 </div>
               )}
+              <div
+                style={{
+                  display: 'flex',
+                  gap: '6px',
+                  padding: '8px 10px',
+                  borderTop: '1px solid var(--unslop-hairline, rgba(255,255,255,0.08))',
+                }}
+              >
+                <button
+                  type="button"
+                  className="hub-live-search-all"
+                  style={{ flex: 1, margin: 0, justifyContent: 'center', fontSize: '0.78rem' }}
+                  onClick={() => {
+                    const q = searchQuery.trim();
+                    setSearchFocused(false);
+                    guardPath('/bible', () => navigate(`/bible?tab=search&q=${encodeURIComponent(q)}`));
+                  }}
+                >
+                  📖 {language === 'ru' ? 'В Библии' : language === 'en' ? 'Search Bible' : 'Աստվածաշնչում'}
+                </button>
+                <button
+                  type="button"
+                  className="hub-live-search-all"
+                  style={{ flex: 1, margin: 0, justifyContent: 'center', fontSize: '0.78rem' }}
+                  onClick={() => {
+                    setSearchFocused(false);
+                    guardPath('/setlists', () => navigate('/setlists'));
+                  }}
+                >
+                  📋 {language === 'ru' ? 'Сетлисты' : language === 'en' ? 'Setlists' : 'Երգացանկեր'}
+                </button>
+              </div>
             </div>
           )}
         </div>

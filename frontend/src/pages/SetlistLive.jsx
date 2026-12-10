@@ -21,6 +21,8 @@ const KEY_SEMITONES = {
   'F': 5, 'F#': 6, 'Gb': 6, 'G': 7, 'G#': 8, 'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10, 'B': 11
 };
 
+const SEMITONE_NOTES = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+
 const getKeyTransitionInfo = (k1, k2) => {
   if (!k1 || !k2) return null;
   const root1 = String(k1).trim().replace(/m$/, '');
@@ -34,19 +36,20 @@ const getKeyTransitionInfo = (k1, k2) => {
   if (diff === 0) {
     return null;
   }
+  const pivotChord = `${SEMITONE_NOTES[(semi2 + 7) % 12]}7`;
   if (diff === 7) {
-    return { label: `${k1} ➔ ${k2} (Կվինտա / +5th)`, isSmooth: true };
+    return { label: `${k1} ➔ ${pivotChord} ➔ ${k2} (+5th)`, isSmooth: true };
   }
   if (diff === 5) {
-    return { label: `${k1} ➔ ${k2} (Կվարտա / +4th)`, isSmooth: true };
+    return { label: `${k1} ➔ ${pivotChord} ➔ ${k2} (+4th)`, isSmooth: true };
   }
   if (diff === 2) {
-    return { label: `${k1} ➔ ${k2} (+1 Տոն)`, isSmooth: true };
+    return { label: `${k1} ➔ ${pivotChord} ➔ ${k2} (+1 Տոն)`, isSmooth: true };
   }
   if (diff === 1) {
-    return { label: `${k1} ➔ ${k2} (+½ Տոն)`, isSmooth: true };
+    return { label: `${k1} ➔ ${pivotChord} ➔ ${k2} (+½ Տոն)`, isSmooth: true };
   }
-  return { label: `${k1} ➔ ${k2} (${diff > 6 ? diff - 12 : '+' + diff} կտ)`, isSmooth: false };
+  return { label: `${k1} ➔ ${pivotChord} ➔ ${k2} (${diff > 6 ? diff - 12 : '+' + diff} կտ)`, isSmooth: false };
 };
 
 export default function SetlistLive() {

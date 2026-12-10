@@ -416,6 +416,35 @@ export default function SongView() {
   }, [id]);
 
   // Auto-scroll effect (60Hz/120Hz rAF with delta-time sub-pixel smoothing)
+  // Also keep screen awake on stage via Screen Wake Lock API while viewing a song
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !navigator.wakeLock?.request) return undefined;
+    let wakeLockSentinel = null;
+    let disposed = false;
+
+    const acquireWakeLock = async () => {
+      if (disposed || document.visibilityState !== 'visible') return;
+      try {
+        wakeLockSentinel = await navigator.wakeLock.request('screen');
+      } catch {
+        // Wake Lock may be blocked by OS battery saver or unsupported WebView.
+      }
+    };
+
+    acquireWakeLock();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') acquireWakeLock();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibility);
+      wakeLockSentinel?.release?.().catch(() => {});
+    };
+  }, [id]);
+
+  // Auto-scroll effect (60Hz/120Hz rAF with delta-time sub-pixel smoothing)
   useEffect(() => {
     if (!autoScrollActive) {
       if (autoScrollRef.current) {

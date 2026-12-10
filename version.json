@@ -1,8 +1,8 @@
 {
-  "app_version": "5.4.2",
-  "web_version": "5.4.2",
-  "asset_version": "702",
-  "build_timestamp": "2026-12-10T22:59:00+04:00",
-  "release_type": "perf",
-  "release_summary": "Ծրագրային արագագործության և կայունության բարելավումներ՝ հիմնական էջերի ավտոմատ ֆոնային նախաբեռնում (routePrefetch), timeout/retry պաշտպանված API հարցումներ (resilientFetch) և Հետ անցնելիս scroll դիրքի պահպանում:"
+  "app_version": "5.4.3",
+  "web_version": "5.4.3",
+  "asset_version": "703",
+  "build_timestamp": "2026-12-10T23:05:00+04:00",
+  "release_type": "feat",
+  "release_summary": "Worship Platform 5.4.3․ Unslop մաքուր դիզայն և Liquid Glass կոմպոնենտներ, BPM-ով Auto-Scroll, Screen Wake Lock բեմում, Setlist անցման ակորդներ, Աստվածաշնչի ամենօրյա հիշեցում և կայուն վերևի վահանակ, «Հինգ դարերի մտքեր» գրադարան, Աստվածաշնչյան բառարան, Գլոբալ արագ որոնում, SWR քեշ և օֆլայն հերթ:"
 }

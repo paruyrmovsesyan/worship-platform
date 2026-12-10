@@ -141,7 +141,13 @@ export default class ErrorBoundary extends React.Component {
             )}
 
             <div className="error-actions">
-              <button className="btn-error primary" onClick={() => window.location.reload()}>
+              <button
+                className="btn-error primary"
+                onClick={() => this.setState({ hasError: false, error: null })}
+              >
+                ↺ Փորձել կրկին
+              </button>
+              <button className="btn-error secondary" onClick={() => window.location.reload()}>
                 🔄 Թարմացնել Էջը
               </button>
               <button className="btn-error secondary" onClick={() => window.location.href = '/'}>
