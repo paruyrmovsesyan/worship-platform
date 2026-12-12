@@ -29,6 +29,7 @@ import './SongView.css';
 import './SongViewWebPro.css';
 import SongViewWebTools from '../components/SongViewWebTools';
 import ChordDiagramPopover from '../components/ChordDiagramPopover';
+import { ambientPadEngine, normalizePadKey } from '../utils/ambientPadEngine';
 
 const PrintStudio = lazyWithRetry(() => import('../components/PrintStudio'), 'PrintStudio');
 const SongStemsMixer = lazyWithRetry(() => import('../components/SongStemsMixer'), 'SongStemsMixer');
@@ -340,6 +341,18 @@ export default function SongView() {
   const [autoScrollActive, setAutoScrollActive] = useState(false);
   const [autoScrollSpeed, setAutoScrollSpeed] = useState(1);
   const [autoScrollBpmSync, setAutoScrollBpmSync] = useState(true);
+  const [padState, setPadState] = useState(() => ambientPadEngine.getState());
+
+  useEffect(() => ambientPadEngine.subscribe(setPadState), []);
+
+  // Auto-crossfade live Ambient Pad whenever musician transposes the song!
+  useEffect(() => {
+    if (!padState.playing) return;
+    const liveKey = normalizePadKey(soundingKey || song?.song_key);
+    if (liveKey && liveKey !== padState.key) {
+      ambientPadEngine.setKey(liveKey);
+    }
+  }, [soundingKey, song?.song_key, padState.playing, padState.key]);
   const [chordColor, setChordColor] = useState(() => {
     const saved = localStorage.getItem('chordColor_web');
     if (!saved || saved === '#39d8ff') return '#ffffff';
@@ -1913,14 +1926,19 @@ export default function SongView() {
           {isEnabled('pro_studio') && (
             <button
               type="button"
-              className="sv-meta-pill sv-meta-clickable"
+              className={`sv-meta-pill sv-meta-clickable ${padState.playing ? 'is-open' : ''}`}
               onClick={() => {
-                triggerHaptic('light');
-                navigate(`/studio?tab=pad&song=${song.id}`);
+                triggerHaptic('medium');
+                ambientPadEngine.toggle(soundingKey || song?.song_key || 'G');
               }}
-              title={language === 'ru' ? 'Фоновый Pad (Studio)' : language === 'en' ? 'Ambient Pad (Studio)' : 'Ֆոնային Pad (Studio)'}
+              style={padState.playing ? {
+                background: 'rgba(16, 185, 129, 0.16)',
+                borderColor: 'rgba(16, 185, 129, 0.45)',
+                color: '#34d399',
+              } : undefined}
+              title={language === 'ru' ? 'Фоновый Pad в тональности песни' : language === 'en' ? 'Play Ambient Pad in song key' : 'Ֆոնային Pad երգի տոնայնությամբ'}
             >
-              <span>Pad</span>
+              <span>{padState.playing ? `● Pad ${padState.key}` : `Pad ${normalizePadKey(soundingKey || song?.song_key) || ''}`.trim()}</span>
             </button>
           )}
 

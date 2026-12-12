@@ -1,0 +1,149 @@
+.ct-root {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.ct-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.ct-readout {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.ct-note {
+  min-width: 58px;
+  height: 54px;
+  border-radius: 14px;
+  background: var(--unslop-surface-2, rgba(255, 255, 255, 0.05));
+  border: 1px solid var(--unslop-hairline, rgba(255, 255, 255, 0.1));
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  padding: 6px 10px 0;
+  font-size: 1.8rem;
+  font-weight: 850;
+  letter-spacing: -0.03em;
+  color: var(--color-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ct-root.is-in-tune .ct-note {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.5);
+  color: #34d399;
+}
+
+.ct-note sub {
+  font-size: 0.78rem;
+  font-weight: 700;
+  opacity: 0.65;
+  margin-left: 1px;
+}
+
+.ct-note-idle {
+  opacity: 0.4;
+}
+
+.ct-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.78rem;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ct-meta strong {
+  font-size: 0.86rem;
+  color: var(--color-text-primary);
+}
+
+.ct-meta strong.is-ok {
+  color: #34d399;
+}
+
+.ct-gauge {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--unslop-surface-2, rgba(255, 255, 255, 0.06));
+  border: 1px solid var(--unslop-hairline, rgba(255, 255, 255, 0.09));
+  overflow: visible;
+}
+
+.ct-gauge-center {
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  transform: translateX(-50%);
+  background: rgba(16, 185, 129, 0.65);
+  border-radius: 2px;
+}
+
+.ct-gauge-needle {
+  position: absolute;
+  top: 50%;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--native-accent, #00d4ff);
+  border: 2px solid var(--unslop-surface, #11131c);
+  transition: left 75ms linear, background-color 140ms ease;
+}
+
+.ct-gauge-needle.is-ok {
+  background: #34d399;
+}
+
+.ct-gauge-labels {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  margin-top: -6px;
+}
+
+.ct-error {
+  font-size: 0.78rem;
+  color: #f87171;
+}
+
+.ct-strings-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.ct-string-btn {
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--unslop-hairline, rgba(255, 255, 255, 0.1));
+  background: var(--unslop-surface-2, rgba(255, 255, 255, 0.04));
+  color: var(--color-text-primary);
+  font-size: 0.78rem;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+
+.ct-string-btn:active {
+  transform: scale(0.95);
+}
+
+.ct-string-btn.is-ringing {
+  background: var(--native-accent-soft, rgba(0, 212, 255, 0.16));
+  border-color: var(--native-accent-border, rgba(0, 212, 255, 0.45));
+  color: var(--native-accent-text, #7ee8ff);
+}

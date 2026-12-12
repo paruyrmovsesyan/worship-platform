@@ -10,51 +10,11 @@ import { FeatureDisabledScreen, FeatureComingSoonScreen } from '../components/Be
 import { liveStageSync } from '../utils/liveStageSync';
 import LiveStageBar from '../components/LiveStageBar';
 import SmartMetronome from '../components/SmartMetronome';
+import ChromaticTuner from '../components/ChromaticTuner';
 import ServicePlanner from './ServicePlanner';
+import { ambientPadEngine, PAD_KEYS, PAD_TEXTURES, normalizePadKey } from '../utils/ambientPadEngine';
 import { triggerHaptic } from '../utils/nativeFeatures';
 import './WorshipStudioHub.css';
-
-const PAD_KEYS = [
-  { key: 'C', freq: 130.81 },
-  { key: 'C#', freq: 138.59 },
-  { key: 'D', freq: 146.83 },
-  { key: 'Eb', freq: 155.56 },
-  { key: 'E', freq: 164.81 },
-  { key: 'F', freq: 174.61 },
-  { key: 'F#', freq: 185.0 },
-  { key: 'G', freq: 196.0 },
-  { key: 'Ab', freq: 207.65 },
-  { key: 'A', freq: 220.0 },
-  { key: 'Bb', freq: 233.08 },
-  { key: 'B', freq: 246.94 },
-];
-
-const PAD_TEXTURES = [
-  {
-    id: 'warm',
-    label: { am: 'Տաք', ru: 'Тёплый', en: 'Warm' },
-    cutoff: 460,
-    ratios: [1, 1.498, 2, 1.0035],
-    types: ['sine', 'triangle', 'sine', 'sine'],
-    gains: [0.46, 0.24, 0.16, 0.16],
-  },
-  {
-    id: 'shimmer',
-    label: { am: 'Պայծառ', ru: 'Яркий', en: 'Shimmer' },
-    cutoff: 1050,
-    ratios: [1, 1.498, 2, 2.996, 1.005],
-    types: ['sine', 'triangle', 'sine', 'sine', 'triangle'],
-    gains: [0.38, 0.22, 0.2, 0.11, 0.14],
-  },
-  {
-    id: 'deep',
-    label: { am: 'Խորը', ru: 'Глубокий', en: 'Deep' },
-    cutoff: 320,
-    ratios: [0.5, 1, 1.498, 1.003],
-    types: ['sine', 'sine', 'triangle', 'sine'],
-    gains: [0.42, 0.36, 0.2, 0.14],
-  },
-];
 
 const PROJECTION_THEMES = [
   { id: 'space', label: { am: 'Մութ', ru: 'Тёмная', en: 'Dark' } },
@@ -142,12 +102,10 @@ export default function WorshipStudioHub() {
     setSearchParams(nextParams, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  // Ambient Pad Synth (smooth crossfade Web Audio engine)
-  const [padKey, setPadKey] = useState('G');
-  const [padTexture, setPadTexture] = useState('warm');
-  const [padPlaying, setPadPlaying] = useState(false);
-  const [padVolume, setPadVolume] = useState(0.4);
-  const padAudioRef = useRef({ ctx: null, activeVoice: null });
+  // Shared Singleton Ambient Pad state (synced with SongView!)
+  const [padState, setPadState] = useState(() => ambientPadEngine.getState());
+  useEffect(() => ambientPadEngine.subscribe(setPadState), []);
+  const { key: padKey, texture: padTexture, playing: padPlaying, volume: padVolume } = padState;
 
   // Songs & Lyrics Stage
   const [songs, setSongs] = useState([]);
@@ -204,9 +162,9 @@ export default function WorshipStudioHub() {
         setSongDetail(s);
         setProjSlideIdx(0);
         if (s?.song_key) {
-          const cleanKey = String(s.song_key).trim().replace(/m$/, '');
-          if (PAD_KEYS.some((k) => k.key === cleanKey)) {
-            setPadKey(cleanKey);
+          const cleanKey = normalizePadKey(s.song_key);
+          if (cleanKey) {
+            ambientPadEngine.setKey(cleanKey);
           }
         }
       })
@@ -217,96 +175,8 @@ export default function WorshipStudioHub() {
     return () => { cancelled = true; };
   }, [selectedSongId, language]);
 
-  // Smooth fade-out of an active voice (zero clicks)
-  const fadeOutVoice = useCallback((ctx, voice, fadeSeconds = 0.65) => {
-    if (!ctx || !voice) return;
-    const now = ctx.currentTime;
-    try {
-      voice.masterGain.gain.cancelScheduledValues(now);
-      voice.masterGain.gain.setValueAtTime(Math.max(0.0001, voice.masterGain.gain.value), now);
-      voice.masterGain.gain.exponentialRampToValueAtTime(0.0001, now + fadeSeconds);
-    } catch { /* ignore */ }
-    window.setTimeout(() => {
-      voice.nodes.forEach((n) => {
-        try { n.stop?.(); n.disconnect?.(); } catch { /* ignore */ }
-      });
-      try { voice.filter?.disconnect?.(); voice.masterGain?.disconnect?.(); } catch { /* ignore */ }
-    }, Math.round(fadeSeconds * 1000) + 120);
-  }, []);
-
-  const stopPad = useCallback(() => {
-    const { ctx, activeVoice } = padAudioRef.current;
-    fadeOutVoice(ctx, activeVoice, 0.65);
-    padAudioRef.current.activeVoice = null;
-    setPadPlaying(false);
-  }, [fadeOutVoice]);
-
-  const startPad = useCallback((keyName, textureId = padTexture) => {
-    const entry = PAD_KEYS.find((k) => k.key === keyName) || PAD_KEYS[7];
-    const preset = PAD_TEXTURES.find((p) => p.id === textureId) || PAD_TEXTURES[0];
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-
-    let ctx = padAudioRef.current.ctx;
-    if (!ctx || ctx.state === 'closed') {
-      ctx = new AudioCtx();
-      padAudioRef.current.ctx = ctx;
-    }
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
-
-    // Crossfade out previous voice smoothly
-    if (padAudioRef.current.activeVoice) {
-      fadeOutVoice(ctx, padAudioRef.current.activeVoice, 0.75);
-    }
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'lowpass';
-    filter.frequency.value = preset.cutoff;
-    filter.Q.value = 0.65;
-
-    const masterGain = ctx.createGain();
-    const now = ctx.currentTime;
-    masterGain.gain.setValueAtTime(0.0001, now);
-    masterGain.gain.exponentialRampToValueAtTime(Math.max(0.04, padVolume * 0.45), now + 0.8);
-
-    filter.connect(masterGain);
-    masterGain.connect(ctx.destination);
-
-    const nodes = preset.ratios.map((ratio, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = preset.types[idx] || 'sine';
-      osc.frequency.value = entry.freq * ratio;
-      gain.gain.value = preset.gains[idx] ?? 0.16;
-      osc.connect(gain);
-      gain.connect(filter);
-      osc.start(now);
-      return osc;
-    });
-
-    padAudioRef.current.activeVoice = { masterGain, filter, nodes };
-    setPadKey(entry.key);
-    setPadPlaying(true);
-  }, [padTexture, padVolume, fadeOutVoice]);
-
-  // Live volume adjustment while playing
-  useEffect(() => {
-    const { ctx, activeVoice } = padAudioRef.current;
-    if (padPlaying && ctx && activeVoice?.masterGain) {
-      try {
-        activeVoice.masterGain.gain.setTargetAtTime(Math.max(0.02, padVolume * 0.45), ctx.currentTime, 0.08);
-      } catch { /* ignore */ }
-    }
-  }, [padVolume, padPlaying]);
-
-  // Cleanup audio on unmount
-  useEffect(() => () => {
-    const { ctx, activeVoice } = padAudioRef.current;
-    activeVoice?.nodes?.forEach((n) => { try { n.stop?.(); } catch { /* ignore */ } });
-    try { ctx?.close?.(); } catch { /* ignore */ }
-  }, []);
+  const stopPad = useCallback(() => ambientPadEngine.stop(), []);
+  const startPad = useCallback((keyName, textureId) => ambientPadEngine.start(keyName, textureId), []);
 
   const slides = useMemo(
     () => parseProjectionSlides(songDetail?.lyrics || songDetail?.chords || '', loadingDetail, language),
@@ -496,8 +366,7 @@ export default function WorshipStudioHub() {
                     className={`wsh-texture-chip ${padTexture === tex.id ? 'is-active' : ''}`}
                     onClick={() => {
                       triggerHaptic('light');
-                      setPadTexture(tex.id);
-                      if (padPlaying) startPad(padKey, tex.id);
+                      ambientPadEngine.setTexture(tex.id);
                     }}
                   >
                     {tex.label[language] || tex.label.am}
@@ -516,8 +385,7 @@ export default function WorshipStudioHub() {
                       className={`wsh-pad-key ${selected ? 'is-selected' : ''} ${padPlaying && selected ? 'is-sounding' : ''}`}
                       onClick={() => {
                         triggerHaptic('light');
-                        setPadKey(k.key);
-                        if (padPlaying) startPad(k.key, padTexture);
+                        ambientPadEngine.setKey(k.key);
                       }}
                     >
                       {k.key}
@@ -535,11 +403,22 @@ export default function WorshipStudioHub() {
                   max="1"
                   step="0.05"
                   value={padVolume}
-                  onChange={(e) => setPadVolume(parseFloat(e.target.value))}
+                  onChange={(e) => ambientPadEngine.setVolume(parseFloat(e.target.value))}
                   aria-label="Pad volume"
                 />
                 <strong>{Math.round(padVolume * 100)}%</strong>
               </div>
+            </section>
+
+            {/* Real-Time Chromatic Guitar & Instrument Tuner */}
+            <section className="wsh-card">
+              <div className="wsh-card-head">
+                <div>
+                  <h2>{language === 'ru' ? 'Хроматический тюнер' : language === 'en' ? 'Chromatic Tuner' : 'Խրոմատիկ Լարող (Tuner)'}</h2>
+                  <p>{language === 'ru' ? 'Настройка гитары по микрофону или эталонным струнам' : language === 'en' ? 'Live mic pitch detector & reference guitar strings' : 'Կիթառի լարում միկրոֆոնով կամ լարերի հնչյուններով'}</p>
+                </div>
+              </div>
+              <ChromaticTuner />
             </section>
 
             {/* Clean Metronome Section */}
