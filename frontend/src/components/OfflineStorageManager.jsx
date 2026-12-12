@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { getOfflineStorageStats, triggerManualOfflineSync } from '../utils/webPwaEnhancements';
+import { getOfflineQueueCount, flushOfflineQueue } from '../utils/offlineQueue';
 import './OfflineStorageManager.css';
 
 export default function OfflineStorageManager() {
   const [stats, setStats] = useState(null);
+  const [pendingQueueCount, setPendingQueueCount] = useState(() => getOfflineQueueCount());
   const [isSyncing, setIsSyncing] = useState(false);
   const [progress, setProgress] = useState(0);
   const [progressText, setProgressText] = useState('');
@@ -18,6 +20,9 @@ export default function OfflineStorageManager() {
 
   useEffect(() => {
     loadStats();
+    const onQueueChange = () => setPendingQueueCount(getOfflineQueueCount());
+    window.addEventListener('wp-offline-queue-changed', onQueueChange);
+    return () => window.removeEventListener('wp-offline-queue-changed', onQueueChange);
   }, []);
 
   const handleSyncAll = async () => {
@@ -26,6 +31,11 @@ export default function OfflineStorageManager() {
     setProgress(5);
     setProgressText('Կապվում է սերվերի հետ...');
     setFeedback(null);
+
+    if (getOfflineQueueCount() > 0) {
+      await flushOfflineQueue().catch(() => {});
+      setPendingQueueCount(getOfflineQueueCount());
+    }
 
     const res = await triggerManualOfflineSync((percent, text) => {
       setProgress(percent);
@@ -120,6 +130,11 @@ export default function OfflineStorageManager() {
       </div>
       <div style={{ fontSize: '0.76rem', color: 'var(--color-text-secondary)', marginBottom: '12px' }}>
         Վերջին թարմացում՝ {formatDate(stats?.lastSyncedAt)}
+        {pendingQueueCount > 0 && (
+          <span style={{ marginLeft: '10px', color: 'var(--native-accent, #f7b500)', fontWeight: 700 }}>
+            · Սպասող գործողություններ՝ {pendingQueueCount}
+          </span>
+        )}
       </div>
 
       {isSyncing && (

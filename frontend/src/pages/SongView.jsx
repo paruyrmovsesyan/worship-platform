@@ -1910,6 +1910,20 @@ export default function SongView() {
             <span>{Number.parseInt(song.bpm, 10) > 0 ? `${song.bpm} BPM` : 'BPM'}</span>
           </button>
 
+          {isEnabled('pro_studio') && (
+            <button
+              type="button"
+              className="sv-meta-pill sv-meta-clickable"
+              onClick={() => {
+                triggerHaptic('light');
+                navigate(`/studio?tab=pad&song=${song.id}`);
+              }}
+              title={language === 'ru' ? 'Фоновый Pad (Studio)' : language === 'en' ? 'Ambient Pad (Studio)' : 'Ֆոնային Pad (Studio)'}
+            >
+              <span>Pad</span>
+            </button>
+          )}
+
           {pedalMode && (
             <button
               type="button"

@@ -266,10 +266,9 @@ export default function SongsApp() {
       }
     };
     window.addEventListener('wp-native-refresh', handleNativeRefresh);
-    return () => window.removeEventListener('wp-native-refresh', handleNativeRefresh);
 
     if (user) {
-      fetch('/user_favorites_api.php?action=get_favorites')
+      fetch('/user_favorites_api.php?action=get_favorites', { credentials: 'same-origin' })
         .then(r => r.json())
         .then(d => {
           if (Array.isArray(d)) {
@@ -286,6 +285,8 @@ export default function SongsApp() {
         localStorage.removeItem('wp_user_favorites_cache');
       } catch {}
     }
+
+    return () => window.removeEventListener('wp-native-refresh', handleNativeRefresh);
   }, [user]);
 
   useEffect(() => {

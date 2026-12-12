@@ -197,6 +197,31 @@ export default function Bible() {
   const topbarWrapRef = useRef(null);
   const [isTopbarPinned, setIsTopbarPinned] = useState(false);
   const [topbarHeight, setTopbarHeight] = useState(0);
+  const [chapterReadProgress, setChapterReadProgress] = useState(0);
+
+  useEffect(() => {
+    if (activeTab !== 'read') {
+      setChapterReadProgress(0);
+      return undefined;
+    }
+    let raf = null;
+    const updateProgress = () => {
+      raf = null;
+      const doc = document.documentElement;
+      const maxScroll = Math.max(1, doc.scrollHeight - window.innerHeight);
+      const pct = Math.max(0, Math.min(100, Math.round((window.scrollY / maxScroll) * 100)));
+      setChapterReadProgress(pct);
+    };
+    const onScroll = () => {
+      if (raf === null) raf = window.requestAnimationFrame(updateProgress);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    updateProgress();
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      if (raf !== null) window.cancelAnimationFrame(raf);
+    };
+  }, [activeTab, bookId, chapter]);
 
   useEffect(() => {
     const sentinel = topbarSentinelRef.current;
@@ -1675,6 +1700,11 @@ export default function Bible() {
               />
             )}
           </div>
+        </div>
+      )}
+      {isTopbarPinned && activeTab === 'read' && (
+        <div className="bible-read-progress-track" aria-hidden="true">
+          <div className="bible-read-progress-fill" style={{ width: `${chapterReadProgress}%` }} />
         </div>
       )}
       </div>

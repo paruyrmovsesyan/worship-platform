@@ -33,6 +33,23 @@ body.wp-standalone-app .bible-page.has-verse-sheet {
   z-index: 40;
 }
 
+.bible-read-progress-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: transparent;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.bible-read-progress-fill {
+  height: 100%;
+  background: var(--native-accent, #00d4ff);
+  transition: width 80ms linear;
+}
+
 /* Pinned state ONLY after scrolling past sentinel (hardware-composited fixed layer) */
 .bible-topbar-wrap.is-pinned {
   position: fixed;
