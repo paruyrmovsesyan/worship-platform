@@ -788,6 +788,27 @@ if ($action === 'user_state') {
     wp_bible_out(['ok' => true, 'guest' => false, 'state' => wp_bible_load_user_state($uid)]);
 }
 
+if ($action === 'save_reading_position') {
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
+        wp_bible_out(['ok' => false, 'error' => 'Method not allowed'], 405);
+    }
+    $payload = json_decode((string)file_get_contents('php://input'), true);
+    if ($uid <= 0 || (string)($payload['account_id'] ?? '') !== (string)$uid) {
+        wp_bible_out(['ok' => false, 'error' => 'Account mismatch'], 401);
+    }
+    $position = $payload['last_read'] ?? null;
+    if (!is_array($position) || !isset($position['updatedAt'], $position['book'], $position['chapter'])) {
+        wp_bible_out(['ok' => false, 'error' => 'Invalid position'], 400);
+    }
+    $state = wp_bible_load_user_state($uid);
+    if ((int)($state['last_read']['updatedAt'] ?? 0) > (int)$position['updatedAt']) {
+        wp_bible_out(['ok' => true]);
+    }
+    $state['last_read'] = $position;
+    $saved = wp_bible_save_user_state($uid, $state);
+    wp_bible_out(['ok' => $saved], $saved ? 200 : 500);
+}
+
 if ($action === 'save_user_state') {
     if ($uid <= 0) {
         wp_bible_out(['ok' => false, 'error' => 'Unauthorized'], 401);
@@ -796,6 +817,13 @@ if ($action === 'save_user_state') {
     $payload = json_decode((string)$raw, true);
     if (!is_array($payload) || !is_array($payload['state'] ?? null)) {
         wp_bible_out(['ok' => false, 'error' => 'Invalid payload'], 400);
+    }
+    if (isset($payload['account_id']) && (string)$payload['account_id'] !== (string)$uid) {
+        wp_bible_out(['ok' => false, 'error' => 'Account mismatch'], 401);
+    }
+    $currentPosition = wp_bible_load_user_state($uid)['last_read'] ?? null;
+    if ((int)($currentPosition['updatedAt'] ?? 0) > (int)($payload['state']['last_read']['updatedAt'] ?? 0)) {
+        $payload['state']['last_read'] = $currentPosition;
     }
     $saved = wp_bible_save_user_state($uid, $payload['state']);
     wp_bible_out(['ok' => $saved, 'state' => wp_bible_load_user_state($uid)]);

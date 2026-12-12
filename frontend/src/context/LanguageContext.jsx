@@ -350,6 +350,8 @@ const translations = {
       addToFav: "Պահպանել"
     },
     songView: {
+      padVolume: "Pad-ի ձայնը",
+      stopPad: "Կանգնեցնել Pad-ը",
       added: "Երգը պահպանվեց ♥",
       removed: "Երգը հեռացվեց պահպանվածներից",
       loading: "Բեռնվում է...",
@@ -451,6 +453,14 @@ const translations = {
       backToSong: "Վերադառնալ երգին"
     },
     setlists: {
+      offlinePrepare: "Պատրաստել անցանց",
+      offlinePreparing: "Պատրաստվում է…",
+      offlineReady: "երգ պատրաստ է անցանց օգտագործման",
+      offlineSongReady: "Պահված է անցանց",
+      offlinePartial: "Որոշ երգեր չպահպանվեցին։ Նորից փորձեք։",
+      offlinePrepareError: "Չհաջողվեց պատրաստել հավաքածուն անցանց օգտագործման համար։",
+      rehearsal: "Սկսել փորձը",
+      rehearsalMode: "Փորձ",
       heroTitle: "Պաշտամունքի Ծրագրեր",
       heroSubtitle: "Կառավարեք ձեր երգացանկերը, պլանավորեք ծառայությունները և կիսվեք թիմի հետ:",
       statTotalSets: "Երգացանկեր",
@@ -1374,6 +1384,8 @@ const translations = {
       addToFav: "Save"
     },
     songView: {
+      padVolume: "Pad volume",
+      stopPad: "Stop Pad",
       added: "Song saved ♥",
       removed: "Removed from saved songs",
       loading: "Loading...",
@@ -1475,6 +1487,14 @@ const translations = {
       backToSong: "Back to Song"
     },
     setlists: {
+      offlinePrepare: "Prepare offline",
+      offlinePreparing: "Preparing…",
+      offlineReady: "songs ready offline",
+      offlineSongReady: "Saved offline",
+      offlinePartial: "Some songs could not be saved. Try again.",
+      offlinePrepareError: "Could not prepare this setlist for offline use.",
+      rehearsal: "Start rehearsal",
+      rehearsalMode: "Rehearsal",
       heroTitle: "Worship Setlists",
       heroSubtitle: "Manage your setlists, plan services, and collaborate with your team.",
       statTotalSets: "Setlists",
@@ -2398,6 +2418,8 @@ const translations = {
       addToFav: "Сохранить"
     },
     songView: {
+      padVolume: "Громкость Pad",
+      stopPad: "Остановить Pad",
       added: "Песня сохранена ♥",
       removed: "Удалено из сохраненных песен",
       loading: "Загрузка...",
@@ -2499,6 +2521,14 @@ const translations = {
       backToSong: "Вернуться к песни"
     },
     setlists: {
+      offlinePrepare: "Сохранить офлайн",
+      offlinePreparing: "Подготовка…",
+      offlineReady: "песен доступно офлайн",
+      offlineSongReady: "Сохранено офлайн",
+      offlinePartial: "Некоторые песни не сохранились. Попробуйте ещё раз.",
+      offlinePrepareError: "Не удалось подготовить список для работы офлайн.",
+      rehearsal: "Начать репетицию",
+      rehearsalMode: "Репетиция",
       heroTitle: "Планы поклонения",
       heroSubtitle: "Управляйте сет-листами, планируйте служения и делитесь с командой.",
       statTotalSets: "Сет-листы",

@@ -87,16 +87,10 @@ export default function WorshipStudioHub() {
   const { isEnabled, isVisible, isSoon } = useFeatureFlags();
   const isAppMode = useIsPWA();
 
-  const [activeTab, setActiveTabState] = useState(() => normalizeTab(searchParams.get('tab')));
-
-  useEffect(() => {
-    const next = normalizeTab(searchParams.get('tab'));
-    if (next !== activeTab) setActiveTabState(next);
-  }, [searchParams]); // eslint-disable-line react-hooks/exhaustive-deps
+  const activeTab = normalizeTab(searchParams.get('tab'));
 
   const setActiveTab = useCallback((nextTab) => {
     triggerHaptic('light');
-    setActiveTabState(nextTab);
     const nextParams = new URLSearchParams(searchParams);
     nextParams.set('tab', nextTab);
     setSearchParams(nextParams, { replace: true });
@@ -110,8 +104,10 @@ export default function WorshipStudioHub() {
   // Songs & Lyrics Stage
   const [songs, setSongs] = useState([]);
   const [selectedSongId, setSelectedSongId] = useState(() => searchParams.get('song') || '');
-  const [songDetail, setSongDetail] = useState(null);
-  const [loadingDetail, setLoadingDetail] = useState(false);
+  const [detailResult, setDetailResult] = useState(null);
+  const detailKey = `${language}:${selectedSongId}`;
+  const loadingDetail = Boolean(selectedSongId) && detailResult?.key !== detailKey;
+  const songDetail = loadingDetail ? null : detailResult?.song;
   const [pickerOpen, setPickerOpen] = useState(false);
   const [songQuery, setSongQuery] = useState('');
   const [projSlideIdx, setProjSlideIdx] = useState(0);
@@ -153,13 +149,15 @@ export default function WorshipStudioHub() {
   useEffect(() => {
     if (!selectedSongId) return undefined;
     let cancelled = false;
-    setLoadingDetail(true);
     fetch(`/api.php?id=${encodeURIComponent(selectedSongId)}&lang=${encodeURIComponent(language || 'am')}`)
-      .then((r) => r.json())
+      .then((r) => {
+        if (!r.ok) throw new Error('Song request failed');
+        return r.json();
+      })
       .then((data) => {
         if (cancelled) return;
         const s = data?.song || data || null;
-        setSongDetail(s);
+        setDetailResult({ key: detailKey, song: s });
         setProjSlideIdx(0);
         if (s?.song_key) {
           const cleanKey = normalizePadKey(s.song_key);
@@ -168,12 +166,11 @@ export default function WorshipStudioHub() {
           }
         }
       })
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setLoadingDetail(false);
+      .catch(() => {
+        if (!cancelled) setDetailResult({ key: detailKey, song: null });
       });
     return () => { cancelled = true; };
-  }, [selectedSongId, language]);
+  }, [selectedSongId, language, detailKey]);
 
   const stopPad = useCallback(() => ambientPadEngine.stop(), []);
   const startPad = useCallback((keyName, textureId) => ambientPadEngine.start(keyName, textureId), []);

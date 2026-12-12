@@ -1,3 +1,4 @@
+import { clearPreparedSongs } from '../utils/songCache';
 import React, { useState, useEffect } from 'react';
 import { getOfflineStorageStats, triggerManualOfflineSync } from '../utils/webPwaEnhancements';
 import { getOfflineQueueCount, flushOfflineQueue } from '../utils/offlineQueue';
@@ -61,21 +62,22 @@ export default function OfflineStorageManager() {
 
   const handleClearCache = async () => {
     if (!window.confirm('Մաքրե՞լ օֆֆլայն պահոցը և թարմացնել տվյալները։')) return;
-    if ('caches' in window) {
-      try {
+    try {
+      if ('caches' in window) {
         const names = await caches.keys();
         for (const name of names) {
           if (name.includes('data') || name.includes('runtime')) {
             await caches.delete(name);
           }
         }
-        localStorage.removeItem('wp_last_sync_at');
-        await loadStats();
-        setFeedback({ type: 'success', text: 'Օֆֆլայն պահոցը մաքրվեց։' });
-        setTimeout(() => setFeedback(null), 3000);
-      } catch (e) {
-        setFeedback({ type: 'error', text: 'Չհաջողվեց մաքրել քեշը։' });
       }
+      clearPreparedSongs();
+      localStorage.removeItem('wp_last_sync_at');
+      await loadStats();
+      setFeedback({ type: 'success', text: 'Օֆֆլայն պահոցը մաքրվեց։' });
+      setTimeout(() => setFeedback(null), 3000);
+    } catch {
+      setFeedback({ type: 'error', text: 'Չհաջողվեց մաքրել քեշը։' });
     }
   };
 

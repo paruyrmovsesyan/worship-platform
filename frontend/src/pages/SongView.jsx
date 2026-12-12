@@ -1,3 +1,4 @@
+import { applyPendingFavoriteIds, mergePendingFavorites, saveFavoriteIntent } from '../utils/favoriteSync';
 import React, { Suspense, useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { createPortal } from 'react-dom';
@@ -341,18 +342,6 @@ export default function SongView() {
   const [autoScrollActive, setAutoScrollActive] = useState(false);
   const [autoScrollSpeed, setAutoScrollSpeed] = useState(1);
   const [autoScrollBpmSync, setAutoScrollBpmSync] = useState(true);
-  const [padState, setPadState] = useState(() => ambientPadEngine.getState());
-
-  useEffect(() => ambientPadEngine.subscribe(setPadState), []);
-
-  // Auto-crossfade live Ambient Pad whenever musician transposes the song!
-  useEffect(() => {
-    if (!padState.playing) return;
-    const liveKey = normalizePadKey(soundingKey || song?.song_key);
-    if (liveKey && liveKey !== padState.key) {
-      ambientPadEngine.setKey(liveKey);
-    }
-  }, [soundingKey, song?.song_key, padState.playing, padState.key]);
   const [chordColor, setChordColor] = useState(() => {
     const saved = localStorage.getItem('chordColor_web');
     if (!saved || saved === '#39d8ff') return '#ffffff';
@@ -365,6 +354,10 @@ export default function SongView() {
   const [popoverPos, setPopoverPos] = useState(null);
   const autoScrollRef = React.useRef(null);
   const popoverOpenTimeRef = React.useRef(0);
+
+  const [padState, setPadState] = useState(() => ambientPadEngine.getState());
+
+  useEffect(() => ambientPadEngine.subscribe(setPadState), []);
 
   const toggleKeepAwake = async () => {
     if (keepAwakeActive) {
@@ -818,32 +811,20 @@ export default function SongView() {
     }
   };
 
-  const toggleFavorite = async (e) => {
+  const toggleFavorite = (e) => {
     e.stopPropagation();
     if (!user) {
       navigate('/login?next=' + window.location.pathname);
       return;
     }
-    const previousState = isFavorite;
-    const newState = !previousState;
-    setIsFavorite(newState);
+    const favorite = !isFavorite;
     try {
-      const response = await fetch('/user_favorites_api.php?action=toggle_favorite', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ song_id: id, target_key: newState ? playingKey : null }),
-      });
-      const data = await response.json();
-      if (!response.ok || typeof data.favorite !== 'boolean') {
-        throw new Error(data.error || 'Favorite update failed');
-      }
-
-      setIsFavorite(data.favorite);
-      setTargetKey(data.favorite ? (data.target_key || playingKey) : null);
-      setFavMsg(data.favorite ? t('songView.added') : t('songView.removed'));
-      broadcastTabMessage('FAVORITES_UPDATED', { songId: id, isFavorite: data.favorite });
+      saveFavoriteIntent(user.id, { ...song, id, target_key: favorite ? playingKey : null }, favorite);
+      setIsFavorite(favorite);
+      setTargetKey(favorite ? playingKey : null);
+      setFavMsg(favorite ? t('songView.added') : t('songView.removed'));
+      broadcastTabMessage('FAVORITES_UPDATED', { songId: id, isFavorite: favorite });
     } catch {
-      setIsFavorite(previousState);
       setFavMsg(t('songView.favoriteError', 'Չհաջողվեց պահպանել երգը'));
     }
     setTimeout(() => setFavMsg(''), 2000);
@@ -898,7 +879,8 @@ export default function SongView() {
       if (difference === null) {
         return { targetKey: null, semi: capoValue };
       }
-      return { targetKey: normalized, semi: difference + capoValue };
+      // Setlists save the sounding key, while favorites save the chord shapes.
+      return { targetKey: normalized, semi: difference + (isSetlistContext ? 0 : capoValue) };
     };
 
     const initialKeyCandidate =
@@ -919,7 +901,7 @@ export default function SongView() {
       setCapo(preferredCapo);
       setTargetKey(nextTargetKey);
       setSemi(nextSemi);
-      setIsFavorite(Boolean(cachedFav));
+      setIsFavorite(user ? applyPendingFavoriteIds(user.id, cachedFav ? [Number(id)] : []).has(Number(id)) : false);
       setLoading(false);
     } else {
       latestSongRef.current = null;
@@ -929,7 +911,7 @@ export default function SongView() {
       setCapo(preferredCapo);
       setSemi(preferredCapo);
       setTargetKey(null);
-      setIsFavorite(Boolean(cachedFav));
+      setIsFavorite(user ? applyPendingFavoriteIds(user.id, cachedFav ? [Number(id)] : []).has(Number(id)) : false);
     }
 
     const fetchFullSongDetails = (isInitial = false) => {
@@ -967,7 +949,7 @@ export default function SongView() {
                 .then(r => (r.ok ? r.json() : null))
                 .then(favData => {
                   if (cancelled || !favData) return;
-                  setIsFavorite(Boolean(favData.favorite));
+                  setIsFavorite(applyPendingFavoriteIds(user.id, favData.favorite ? [Number(id)] : []).has(Number(id)));
                   if (
                     !userManuallyAdjustedKeyRef.current &&
                     !urlTkey &&
@@ -1065,14 +1047,14 @@ export default function SongView() {
         if (normalized && diff !== null) {
           setCapo(cleanCapo);
           setTargetKey(normalized);
-          setSemi(diff + cleanCapo);
+          setSemi(diff);
           return;
         }
       }
       if (urlCapo === null && currentItem.capo != null) {
         setCapo((prevCapo) => {
           if (cleanCapo === prevCapo) return prevCapo;
-          setSemi((prev) => prev - prevCapo + cleanCapo);
+          if (!urlTkey) setSemi((prev) => prev - prevCapo + cleanCapo);
           return cleanCapo;
         });
       }
@@ -1156,7 +1138,7 @@ export default function SongView() {
         .then(r => (r.ok ? r.json() : null))
         .then(data => {
           if (cancelled || !data) return;
-          applyOrderedFavNav(data);
+          applyOrderedFavNav(mergePendingFavorites(user?.id, data));
         }).catch(() => {});
     } else {
       setSetlistNavData(null);
@@ -1210,6 +1192,15 @@ export default function SongView() {
   };
 
   const soundingKey = getTransposedFullKey(song?.song_key, semi);
+
+  // Auto-crossfade live Ambient Pad whenever musician transposes the song!
+  useEffect(() => {
+    if (!padState.playing || String(song?.id) !== String(id)) return;
+    const liveKey = normalizePadKey(soundingKey || song?.song_key);
+    if (liveKey && liveKey !== padState.key) {
+      ambientPadEngine.setKey(liveKey);
+    }
+  }, [id, soundingKey, song?.id, song?.song_key, padState.playing, padState.key]);
   const playingKey = getTransposedFullKey(song?.song_key, semi - capo);
   // Older favorites may not have target_key. In that case the song's original
   // key is the saved baseline and must not look like an unsaved key change.
@@ -1311,13 +1302,13 @@ export default function SongView() {
 
     const q = new URLSearchParams();
     if (effectiveTargetKey) q.set('tkey', effectiveTargetKey);
-    if (effectiveCapo) {
+    if (effectiveCapo != null) {
       q.set('capo', String(effectiveCapo));
-      q.set('capo_mode', '1');
+      if (Number(effectiveCapo) > 0) q.set('capo_mode', '1');
     } else {
-      const pref = JSON.parse(localStorage.getItem(`song_capo_pref:${item.id}`) || '{"capo":0,"capo_mode":0}');
-      if (pref.capo_mode === 1 && pref.capo > 0) {
-        q.set('capo', String(pref.capo));
+      const preferredCapo = resolvePreferredCapo(item.id, '', null);
+      if (preferredCapo > 0) {
+        q.set('capo', String(preferredCapo));
         q.set('capo_mode', '1');
       }
     }
@@ -1328,6 +1319,7 @@ export default function SongView() {
     if (activeSetlistId) q.set('setlist_id', activeSetlistId);
     if (params.get('setlist_token')) q.set('setlist_token', params.get('setlist_token'));
     if (params.get('from_live')) q.set('from_live', params.get('from_live'));
+    if (params.get('rehearsal')) q.set('rehearsal', params.get('rehearsal'));
     if (item.item_id) q.set('setlist_item_id', String(item.item_id));
     
     // Paging changes the current song, but should not create a back-history
@@ -1402,7 +1394,7 @@ export default function SongView() {
         current: {
           ...prev.current,
           target_key: soundingKey,
-          capo: capo > 0 ? capo : null,
+          capo,
         },
       };
     });
@@ -1411,8 +1403,7 @@ export default function SongView() {
     try {
       const q = new URLSearchParams(window.location.search);
       q.set('tkey', soundingKey);
-      if (capo > 0) q.set('capo', String(capo));
-      else q.delete('capo');
+      q.set('capo', String(capo));
       window.history.replaceState(null, '', `${window.location.pathname}?${q.toString()}`);
     } catch {}
 
@@ -1427,7 +1418,7 @@ export default function SongView() {
             const itm = parsed.items.find(i => String(i.id) === String(itemId) || String(i.song_id) === String(id));
             if (itm) {
               itm.target_key = soundingKey;
-              itm.capo = capo > 0 ? capo : null;
+              itm.capo = capo;
               localStorage.setItem(cacheKey, JSON.stringify(parsed));
             }
           }
@@ -1444,7 +1435,7 @@ export default function SongView() {
         body: JSON.stringify({
           item_id: itemId,
           target_key: soundingKey,
-          capo: capo > 0 ? capo : null,
+          capo,
         }),
       });
       const data = await res.json();
@@ -1936,10 +1927,22 @@ export default function SongView() {
                 borderColor: 'rgba(16, 185, 129, 0.45)',
                 color: '#34d399',
               } : undefined}
+              aria-label={padState.playing ? t('songView.stopPad', 'Կանգնեցնել Pad-ը') : undefined}
               title={language === 'ru' ? 'Фоновый Pad в тональности песни' : language === 'en' ? 'Play Ambient Pad in song key' : 'Ֆոնային Pad երգի տոնայնությամբ'}
             >
-              <span>{padState.playing ? `● Pad ${padState.key}` : `Pad ${normalizePadKey(soundingKey || song?.song_key) || ''}`.trim()}</span>
+              <span>{padState.playing ? `■ Pad ${padState.key}` : `Pad ${normalizePadKey(soundingKey || song?.song_key) || ''}`.trim()}</span>
             </button>
+          )}
+
+          {padState.playing && (
+            <label className="sv-meta-pill sv-pad-volume">
+              <span>{t('songView.padVolume', 'Pad-ի ձայնը')}</span>
+              <input type="range" min="5" max="100" step="1"
+                value={Math.round(padState.volume * 100)}
+                onChange={(event) => ambientPadEngine.setVolume(Number(event.target.value) / 100)}
+              />
+              <output>{Math.round(padState.volume * 100)}%</output>
+            </label>
           )}
 
           {pedalMode && (
@@ -2659,7 +2662,10 @@ export default function SongView() {
             {(setlistNavData.current?.index ?? setlistNavData.index) || 1} / {setlistNavData.total}
             {nextSongTransition ? ` · ${nextSongTransition.label}` : ''}
           </span>
-          <span className="seq-title">{setlistNavData.setlist?.name || t('songView.setlistTitle')}</span>
+          <span className="seq-title">
+            {new URLSearchParams(location.search).get('rehearsal') === '1' && `${t('setlists.rehearsalMode', 'Փորձ')} · `}
+            {setlistNavData.setlist?.name || t('songView.setlistTitle')}
+          </span>
         </div>
         <button 
           className="seq-btn" 

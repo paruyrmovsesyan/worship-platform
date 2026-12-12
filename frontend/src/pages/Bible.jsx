@@ -1,3 +1,4 @@
+import { enqueueOfflineAction, getPendingActions } from '../utils/offlineQueue';
 import { Suspense, useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useSearchParams, useNavigate } from 'react-router-dom';
@@ -473,11 +474,17 @@ export default function Bible() {
     try {
       localStorage.setItem(LAST_READ_KEY, JSON.stringify(payload));
     } catch { /* ignore storage error */ }
-    const timer = setTimeout(() => {
-      if (!serverLoadedRef.current) return;
-      persistUserState((prev) => ({ ...prev, last_read: payload }));
-    }, 700);
-    return () => clearTimeout(timer);
+    try {
+      enqueueOfflineAction({
+        userId: user.id,
+        url: '/bible_api.php?action=save_reading_position',
+        body: { last_read: payload },
+        dedupeKey: 'bible:position',
+      });
+    } catch {
+      // The device may not have room to store the pending update.
+    }
+    return undefined;
   }, [translation, bookId, chapter, language, setSearchParams, user?.id]);
 
   // Smoothly scroll selected verse into view after chapter verses load
@@ -555,7 +562,7 @@ export default function Bible() {
             reading_streak: (s.reading_streak && typeof s.reading_streak === 'object')
               ? { count: Number(s.reading_streak.count) || 0, lastDate: String(s.reading_streak.lastDate || '') }
               : { count: 0, lastDate: '' },
-            last_read: s.last_read || null,
+            last_read: getPendingActions(user.id).find((item) => item.dedupeKey === 'bible:position')?.body.last_read || s.last_read || null,
           };
           setUserState(normalized);
           setExtraPlanProgress(normalized.plans_progress);

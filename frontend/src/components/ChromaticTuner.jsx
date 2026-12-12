@@ -91,35 +91,50 @@ function frequencyToNote(freq) {
 
 export default function ChromaticTuner() {
   const { language } = useLanguage();
+  const [starting, setStarting] = useState(false);
   const [listening, setListening] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [reading, setReading] = useState(null);
   const [activeTone, setActiveTone] = useState(null);
 
   const audioRef = useRef({ ctx: null, stream: null, raf: null, analyser: null, buf: null });
+  const requestRef = useRef(null);
   const toneRef = useRef({ ctx: null, osc: null, gain: null });
 
   const stopListening = useCallback(() => {
+    requestRef.current = null;
     const st = audioRef.current;
     if (st.raf) window.cancelAnimationFrame(st.raf);
     st.stream?.getTracks?.().forEach((t) => t.stop());
-    try { st.ctx?.close?.(); } catch { /* ignore */ }
+    st.ctx?.close().catch(() => {});
     audioRef.current = { ctx: null, stream: null, raf: null, analyser: null, buf: null };
+    setStarting(false);
     setListening(false);
+    setReading(null);
   }, []);
 
   const startListening = useCallback(async () => {
+    if (requestRef.current || audioRef.current.stream) return;
+    const request = {};
+    requestRef.current = request;
+    setStarting(true);
     setErrorMsg('');
+    let stream;
+    let ctx;
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
         setErrorMsg(language === 'ru' ? 'Микрофон недоступен в этом браузере' : language === 'en' ? 'Microphone unavailable' : 'Միկրոֆոնը հասանելի չէ');
         return;
       }
-      const stream = await navigator.mediaDevices.getUserMedia({
+      stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: false, autoGainControl: false, noiseSuppression: false },
       });
+      if (requestRef.current !== request) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      const ctx = new AudioCtx();
+      ctx = new AudioCtx();
       const source = ctx.createMediaStreamSource(stream);
       const analyser = ctx.createAnalyser();
       analyser.fftSize = 2048;
@@ -130,6 +145,7 @@ export default function ChromaticTuner() {
       setListening(true);
 
       let lastUi = 0;
+      let lastSignal = 0;
       const tick = (ts) => {
         if (!audioRef.current.analyser) return;
         audioRef.current.analyser.getFloatTimeDomainData(audioRef.current.buf);
@@ -137,13 +153,19 @@ export default function ChromaticTuner() {
           lastUi = ts;
           const freq = autoCorrelate(audioRef.current.buf, ctx.sampleRate);
           if (freq > 0) {
+            lastSignal = ts;
             setReading(frequencyToNote(freq));
+          } else if (ts - lastSignal > 300) {
+            setReading(null);
           }
         }
         audioRef.current.raf = window.requestAnimationFrame(tick);
       };
       audioRef.current.raf = window.requestAnimationFrame(tick);
     } catch {
+      stream?.getTracks().forEach((track) => track.stop());
+      ctx?.close().catch(() => {});
+      if (requestRef.current !== request) return;
       setErrorMsg(
         language === 'ru'
           ? 'Нет доступа к микрофону'
@@ -152,6 +174,11 @@ export default function ChromaticTuner() {
             : 'Միկրոֆոնի թույլտվությունը մերժված է',
       );
       stopListening();
+    } finally {
+      if (requestRef.current === request) {
+        requestRef.current = null;
+        setStarting(false);
+      }
     }
   }, [language, stopListening]);
 
@@ -228,6 +255,7 @@ export default function ChromaticTuner() {
 
         <button
           type="button"
+          disabled={starting}
           className={`wsh-primary-btn ${listening ? 'is-stop' : ''}`}
           onClick={() => {
             triggerHaptic('medium');

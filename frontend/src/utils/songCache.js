@@ -160,12 +160,46 @@ export function saveCachedSongDetail(song, lang = 'hy') {
   songDetailMemoryMap.set(`${lang}:${sid}`, song);
 }
 
+function offlineSongKey(songId) {
+  return `wp_prepared_song_${songId}`;
+}
+
+export function getPreparedSong(songId) {
+  try {
+    const song = JSON.parse(localStorage.getItem(offlineSongKey(songId)) || 'null');
+    return song?.id != null && String(song.id) === String(songId) ? song : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearPreparedSongs() {
+  for (let index = localStorage.length - 1; index >= 0; index--) {
+    const key = localStorage.key(index);
+    if (key?.startsWith(offlineSongKey(''))) localStorage.removeItem(key);
+  }
+}
+
+export async function prepareSongOffline(songId, signal) {
+  if (getPreparedSong(songId)) return;
+  const response = await fetch(`/api.php?id=${encodeURIComponent(songId)}`, { signal });
+  if (!response.ok) throw new Error('Song request failed');
+  const song = await response.json();
+  if (String(song?.id) !== String(songId) || (!song.chords && !song.lyrics)) {
+    throw new Error('Song text is unavailable');
+  }
+  localStorage.setItem(offlineSongKey(songId), JSON.stringify(song));
+}
+
 export function getCachedSongById(songId, { lang = 'hy', setlistId = null, setlistItemId = null } = {}) {
   const sid = normalizeId(songId);
   if (!sid) return null;
 
   const fromMem = songDetailMemoryMap.get(`${lang}:${sid}`);
   if (fromMem) return fromMem;
+
+  const prepared = getPreparedSong(sid);
+  if (prepared) return prepared;
 
   const fromCatalog = getSongsListMap().get(sid);
   if (fromCatalog && (fromCatalog.chords !== undefined || fromCatalog.lyrics !== undefined)) {

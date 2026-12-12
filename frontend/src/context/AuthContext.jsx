@@ -1,3 +1,4 @@
+import { setOfflineQueueOwner } from '../utils/offlineQueue';
 import { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 
 const missingAuthProvider = () => {
@@ -81,6 +82,12 @@ export const AuthProvider = ({ children }) => {
   const retryTimerRef = useRef(null);
   const checkAuthRef = useRef(null);
   const authSeqRef = useRef(0);
+
+  const queueUserId = user?.id;
+  useEffect(() => {
+    setOfflineQueueOwner(queueUserId);
+    return () => setOfflineQueueOwner(null);
+  }, [queueUserId]);
 
   const checkAuth = useCallback(async (retryCount = 0) => {
     const seq = ++authSeqRef.current;

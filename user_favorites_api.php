@@ -126,6 +126,34 @@ $TABLE = "user_favorites";
 
 switch($action){
 
+  case 'set_favorite':
+    if ($method !== "POST") { http_response_code(405); exit; }
+    $data = json_decode(file_get_contents("php://input"), true);
+    if ((string)($data['account_id'] ?? '') !== (string)$user_id) {
+      http_response_code(401);
+      echo json_encode(["ok" => false, "error" => "Account mismatch"]);
+      exit;
+    }
+    $song_id = (int)($data['song_id'] ?? 0);
+    $favorite = $data['favorite'] ?? null;
+    if ($song_id <= 0 || !is_bool($favorite)) {
+      http_response_code(400);
+      echo json_encode(["ok" => false, "error" => "Invalid favorite"]);
+      exit;
+    }
+    if ($favorite) {
+      $target_key = norm_key($data['target_key'] ?? null);
+      $stmt = $conn->prepare("INSERT INTO {$TABLE} (user_id, song_id, target_key) VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE song_id = song_id");
+      $stmt->bind_param("iis", $user_id, $song_id, $target_key);
+    } else {
+      $stmt = $conn->prepare("DELETE FROM {$TABLE} WHERE user_id = ? AND song_id = ?");
+      $stmt->bind_param("ii", $user_id, $song_id);
+    }
+    $ok = $stmt->execute();
+    if (!$ok) http_response_code(500);
+    echo json_encode(["ok" => $ok, "favorite" => $favorite]);
+    exit;
+
   // Heart: add/remove favorite and preserve the currently displayed key.
   case 'toggle_favorite':
     if($method !== "POST"){ http_response_code(405); exit; }

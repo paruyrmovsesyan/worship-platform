@@ -1,3 +1,4 @@
+import { mergePendingFavorites, saveFavoriteIntent } from '../utils/favoriteSync';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
@@ -47,12 +48,10 @@ export default function Favorites() {
         return res.json();
       })
       .then(data => {
-        const list = Array.isArray(data) ? data : [];
+        const list = mergePendingFavorites(user.id, Array.isArray(data) ? data : []);
         setSongs(list);
         try {
-          if (list.length > 0) {
-            localStorage.setItem('wp_user_favorites_cache', JSON.stringify(list));
-          }
+          localStorage.setItem('wp_user_favorites_cache', JSON.stringify(list));
         } catch {}
         setLoading(false);
       })
@@ -63,7 +62,7 @@ export default function Favorites() {
           if (cached) {
             const parsed = JSON.parse(cached);
             if (Array.isArray(parsed)) {
-              setSongs(parsed);
+              setSongs(mergePendingFavorites(user.id, parsed));
               setLoading(false);
               return;
             }
@@ -229,21 +228,11 @@ export default function Favorites() {
     }
   }, [activeKeyFilter, availableKeys]);
 
-  const removeFavorite = async (songId) => {
+  const removeFavorite = (songId) => {
     if (!window.confirm(t('favorites.confirmRemove'))) return;
     try {
-      const res = await fetch('/user_favorites_api.php?action=toggle_favorite', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ song_id: songId })
-      });
-      const data = await res.json();
-      if (!res.ok || typeof data.favorite !== 'boolean') {
-        throw new Error(data.error || 'Favorite update failed');
-      }
-      if (data.favorite === false) {
-        setSongs(prev => prev.filter(s => String(s.id) !== String(songId)));
-      }
+      saveFavoriteIntent(user.id, { id: songId }, false);
+      setSongs((prev) => prev.filter((song) => String(song.id) !== String(songId)));
     } catch (err) {
       console.error(err);
       setError(t('favorites.errorLoad'));

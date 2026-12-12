@@ -1,3 +1,4 @@
+import { applyPendingFavoriteIds, mergePendingFavorites, saveFavoriteIntent } from '../utils/favoriteSync';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -272,13 +273,13 @@ export default function SongsApp() {
         .then(r => r.json())
         .then(d => {
           if (Array.isArray(d)) {
-            setFavorites(new Set(d.map(f => parseInt(f.song_id || f.id, 10)).filter(Boolean)));
+            setFavorites(applyPendingFavoriteIds(user.id, d.map((f) => Number(f.song_id ?? f.id))));
             try {
-              localStorage.setItem('wp_user_favorites_cache', JSON.stringify(d));
+              localStorage.setItem('wp_user_favorites_cache', JSON.stringify(mergePendingFavorites(user.id, d)));
             } catch {}
           }
         })
-        .catch(() => {});
+        .catch(() => setFavorites((current) => applyPendingFavoriteIds(user.id, current)));
     } else {
       setFavorites(new Set());
       try {
@@ -295,7 +296,7 @@ export default function SongsApp() {
     }
   }, [user, activeCategory]);
 
-  const toggleFavorite = async (e, songId) => {
+  const toggleFavorite = (e, songId) => {
     if (e) {
       try { e.preventDefault(); } catch {}
       try { e.stopPropagation(); } catch {}
@@ -305,55 +306,19 @@ export default function SongsApp() {
       return;
     }
     const numId = parseInt(songId, 10);
-    const isFav = favorites.has(numId);
-    
-    // Optimistic UI
-    const newFavs = new Set(favorites);
-    if (isFav) newFavs.delete(numId);
-    else newFavs.add(numId);
-    setFavorites(newFavs);
-
+    const favoriteId = Number(songId);
+    const favorite = !favorites.has(favoriteId);
     try {
-      const response = await fetch('/user_favorites_api.php?action=toggle_favorite', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ song_id: numId })
+      const song = songs.find((entry) => Number(entry.id) === favoriteId);
+      saveFavoriteIntent(user.id, song || { id: favoriteId }, favorite);
+      setFavorites((current) => {
+        const next = new Set(current);
+        if (favorite) next.add(favoriteId);
+        else next.delete(favoriteId);
+        return next;
       });
-      const data = await response.json();
-      if (!response.ok || typeof data.favorite !== 'boolean') {
-        throw new Error(data.error || 'Favorite update failed');
-      }
-
-      setFavorites(current => {
-        const synced = new Set(current);
-        if (data.favorite) synced.add(numId);
-        else synced.delete(numId);
-        return synced;
-      });
-
-      // Synchronize localStorage cache for favorites
-      try {
-        const cached = localStorage.getItem('wp_user_favorites_cache');
-        let list = cached ? JSON.parse(cached) : [];
-        if (Array.isArray(list)) {
-          if (data.favorite) {
-            const existingSong = songs.find(s => parseInt(s.id, 10) === numId);
-            if (existingSong && !list.some(f => parseInt(f.song_id || f.id, 10) === numId)) {
-              list.unshift({ ...existingSong, song_id: numId, id: numId });
-            }
-          } else {
-            list = list.filter(f => parseInt(f.song_id || f.id, 10) !== numId);
-          }
-          localStorage.setItem('wp_user_favorites_cache', JSON.stringify(list));
-        }
-      } catch {}
-    } catch {
-      setFavorites(current => {
-        const rolledBack = new Set(current);
-        if (isFav) rolledBack.add(numId);
-        else rolledBack.delete(numId);
-        return rolledBack;
-      });
+    } catch (error) {
+      console.error('Favorite could not be stored', error);
     }
   };
 

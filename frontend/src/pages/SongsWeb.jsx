@@ -1,3 +1,4 @@
+import { applyPendingFavoriteIds, saveFavoriteIntent } from '../utils/favoriteSync';
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useLocation } from 'react-router-dom';
@@ -170,51 +171,33 @@ export default function SongsWeb() {
         .then(r => r.json())
         .then(d => {
           if (Array.isArray(d)) {
-            setFavorites(new Set(d.map(f => parseInt(f.id, 10))));
+            setFavorites(applyPendingFavoriteIds(user.id, d.map((f) => Number(f.song_id ?? f.id))));
           }
         })
-        .catch(() => {});
+        .catch(() => setFavorites((current) => applyPendingFavoriteIds(user.id, current)));
     }
   }, [user]);
 
   // Toggle favorite
-  const toggleFavorite = async (e, songId) => {
+  const toggleFavorite = (e, songId) => {
     e.stopPropagation();
     if (!user) {
       navigate('/loginuser.php?next=/songs');
       return;
     }
-    const isFav = favorites.has(songId);
-
-    const newFavs = new Set(favorites);
-    if (isFav) newFavs.delete(songId);
-    else newFavs.add(songId);
-    setFavorites(newFavs);
-
+    const favoriteId = Number(songId);
+    const favorite = !favorites.has(favoriteId);
     try {
-      const response = await fetch('/user_favorites_api.php?action=toggle_favorite', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ song_id: songId })
+      const song = songs.find((entry) => Number(entry.id) === favoriteId);
+      saveFavoriteIntent(user.id, song || { id: favoriteId }, favorite);
+      setFavorites((current) => {
+        const next = new Set(current);
+        if (favorite) next.add(favoriteId);
+        else next.delete(favoriteId);
+        return next;
       });
-      const data = await response.json();
-      if (!response.ok || typeof data.favorite !== 'boolean') {
-        throw new Error(data.error || 'Favorite update failed');
-      }
-
-      setFavorites(current => {
-        const synced = new Set(current);
-        if (data.favorite) synced.add(songId);
-        else synced.delete(songId);
-        return synced;
-      });
-    } catch {
-      setFavorites(current => {
-        const rolledBack = new Set(current);
-        if (isFav) rolledBack.add(songId);
-        else rolledBack.delete(songId);
-        return rolledBack;
-      });
+    } catch (error) {
+      console.error('Favorite could not be stored', error);
     }
   };
 

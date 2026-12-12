@@ -1,3 +1,4 @@
+import { getPreparedSong, prepareSongOffline } from '../utils/songCache';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
@@ -70,6 +71,11 @@ export default function SetlistLive() {
   const [items, setItems] = useState(() => cachedData?.items || []);
   const [loading, setLoading] = useState(() => !cachedData?.items?.length);
   const [error, setError] = useState(null);
+  const [preparingOffline, setPreparingOffline] = useState(false);
+  const [offlineResult, setOfflineResult] = useState('');
+  const prepareRequestRef = useRef(null);
+  useEffect(() => () => prepareRequestRef.current?.abort(), [id]);
+
   const [activeMetronomeItemId, setActiveMetronomeItemId] = useState(null);
   const [isMetronomeMuted, setIsMetronomeMuted] = useState(false);
   const [currentBeat, setCurrentBeat] = useState(0);
@@ -404,6 +410,61 @@ export default function SetlistLive() {
   }, [items, focusedItemId, previewItem, showPedalHelp, toggleMetronome]);
 
   const songItems = useMemo(() => items.filter(i => i.item_type !== 'section'), [items]);
+  const preparedSongs = useMemo(
+    () => new Set(songItems.filter((item) => getPreparedSong(item.song_id)).map((item) => String(item.song_id))),
+    [songItems, preparingOffline],
+  );
+  const offlineReady = songItems.filter((item) => preparedSongs.has(String(item.song_id))).length;
+
+  const prepareOffline = async () => {
+    if (prepareRequestRef.current || !isOnline || !songItems.length) return;
+    const controller = new AbortController();
+    prepareRequestRef.current = controller;
+    setPreparingOffline(true);
+    setOfflineResult('');
+    try {
+      localStorage.setItem(`wp_setlist_cache_${id}`, JSON.stringify({ setlist, items }));
+      await import('./SongView');
+      for (const songId of new Set(songItems.map((item) => item.song_id))) {
+        if (controller.signal.aborted) return;
+        try {
+          await prepareSongOffline(songId, controller.signal);
+        } catch {
+          // Keep songs that succeeded, and leave the rest available to retry.
+        }
+      }
+      if (!controller.signal.aborted && songItems.some((item) => !getPreparedSong(item.song_id))) {
+        setOfflineResult(t('setlists.offlinePartial', 'Որոշ երգեր չպահպանվեցին։ Նորից փորձեք։'));
+      }
+    } catch {
+      if (!controller.signal.aborted) {
+        setOfflineResult(t('setlists.offlinePrepareError', 'Չհաջողվեց պատրաստել հավաքածուն անցանց օգտագործման համար։'));
+      }
+    } finally {
+      if (prepareRequestRef.current === controller) {
+        prepareRequestRef.current = null;
+        if (!controller.signal.aborted) setPreparingOffline(false);
+      }
+    }
+  };
+
+  const startRehearsal = () => {
+    const first = songItems[0];
+    if (!first) return;
+    const query = new URLSearchParams({
+      setlist_id: id,
+      setlist_item_id: first.id,
+      from_live: '1',
+      rehearsal: '1',
+    });
+    if (first.target_key) query.set('tkey', first.target_key);
+    if (first.capo != null) query.set('capo', first.capo);
+    const token = new URLSearchParams(window.location.search).get('token');
+    if (token) query.set('setlist_token', token);
+    triggerHaptic('light');
+    navigate(`/song/${first.song_id}?${query}`);
+  };
+
   const totalSongs = songItems.length;
 
   // Smart duration estimation
@@ -567,6 +628,21 @@ export default function SetlistLive() {
       </div>
 
       {/* ── Song List ── */}
+      <div className="sll-preparation">
+        <button type="button" className="sll-hdr-tool" onClick={startRehearsal} disabled={!songItems.length}>
+          {t('setlists.rehearsal', 'Սկսել փորձը')}
+        </button>
+        <button type="button" className="sll-hdr-tool" onClick={prepareOffline}
+          disabled={preparingOffline || !isOnline || !songItems.length}>
+          {preparingOffline
+            ? t('setlists.offlinePreparing', 'Պատրաստվում է…')
+            : t('setlists.offlinePrepare', 'Պատրաստել անցանց')}
+        </button>
+        <span role="status">
+          {`${offlineReady}/${songItems.length} ${t('setlists.offlineReady', 'երգ պատրաստ է անցանց օգտագործման')}`}
+          {offlineResult && ` · ${offlineResult}`}
+        </span>
+      </div>
       <main className="sll-list">
         {items.map((item, idx) => {
 
@@ -608,10 +684,8 @@ export default function SetlistLive() {
                   if (id) q.set('setlist_id', String(id));
                   if (item.id) q.set('setlist_item_id', String(item.id));
                   if (item.target_key) q.set('tkey', item.target_key);
-                  if (item.capo) {
-                    q.set('capo', String(item.capo));
-                    q.set('capo_mode', '1');
-                  }
+                  if (item.capo != null) q.set('capo', String(item.capo));
+                  if (Number(item.capo) > 0) q.set('capo_mode', '1');
                   const token = new URLSearchParams(window.location.search).get('token');
                   if (token) q.set('setlist_token', token);
                   q.set('from_live', '1');
@@ -627,6 +701,9 @@ export default function SetlistLive() {
                 {/* Body */}
                 <div className="sll-card-body">
                   <div className="sll-card-title">{getLocalizedTitle(item, language)}</div>
+                  {preparedSongs.has(String(item.song_id)) && (
+                    <span className="sll-offline-pill">{t('setlists.offlineSongReady', 'Պահված է անցանց')}</span>
+                  )}
 
                   {(item.artist || item.song_artist) && (
                     <div className="sll-card-artist">{item.artist || item.song_artist}</div>
@@ -640,7 +717,7 @@ export default function SetlistLive() {
                         {item.target_key}
                       </span>
                     )}
-                    {item.capo && parseInt(item.capo) > 0 && (
+                    {Number(item.capo) > 0 && (
                       <span className="sll-chip sll-chip--capo" title={`Կապոդաստր ${item.capo}-րդ լադ`}>
                         🎸 Capo {item.capo}
                       </span>
@@ -819,7 +896,7 @@ export default function SetlistLive() {
                   {previewItem.target_key && (
                     <span className="sll-chip sll-chip--key">{previewItem.target_key}</span>
                   )}
-                  {previewItem.capo && parseInt(previewItem.capo) > 0 && (
+                  {Number(previewItem.capo) > 0 && (
                     <span className="sll-chip sll-chip--capo">Capo {previewItem.capo}</span>
                   )}
                   {getEffectiveBpm(previewItem) > 0 && (
