@@ -604,10 +604,10 @@
     }, 3200);
   }
 
-  window.addEventListener("load", function() {
+  function registerServiceWorker() {
     ensureStandaloneSourceParam();
     if (!("serviceWorker" in navigator)) return;
-    navigator.serviceWorker.register("/sw.js").then(function(reg) {
+    navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" }).then(function(reg) {
       announceAppClient(reg);
 
       if (navigator.onLine && typeof reg.update === "function") {
@@ -624,17 +624,23 @@
         console.warn("Service worker registration notice:", err && (err.message || err));
       }
     });
-  });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", registerServiceWorker, { once: true });
+  } else {
+    registerServiceWorker();
+  }
 
   window.addEventListener("pageshow", function() {
-    if (!isStandaloneMode()) return;
+    if (!("serviceWorker" in navigator) || !isStandaloneMode()) return;
     ensureStandaloneSourceParam();
     navigator.serviceWorker.ready.then(function(reg) {
       announceAppClient(reg);
     }).catch(function() {});
   });
 
-  navigator.serviceWorker.addEventListener("message", function(event) {
+  navigator.serviceWorker?.addEventListener("message", function(event) {
     var data = event && event.data ? event.data : null;
     var pendingVersion = null;
     var onlineTransitionAt = 0;

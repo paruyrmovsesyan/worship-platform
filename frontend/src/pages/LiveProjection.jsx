@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useSearchParams, useNavigate } from 'react-router-dom';
 import { liveStageSync } from '../utils/liveStageSync';
+import { getCachedSongById, saveCachedSongDetail } from '../utils/songCache';
 import {
   getFullscreenElement,
   enterFullscreen,
@@ -9,7 +10,7 @@ import {
 import { getLocalizedTitle } from '../utils/titleParser';
 import { useLanguage } from '../context/LanguageContext';
 import { useFeatureFlags } from '../utils/featureFlags';
-import { BetaBadge, FeatureDisabledScreen, FeatureComingSoonScreen, ComingSoonBadge } from '../components/BetaBadge';
+import { BetaBadge, FeatureDisabledScreen, FeatureComingSoonScreen } from '../components/BetaBadge';
 import './LiveProjection.css';
 
 const BEAMER_THEMES = [
@@ -38,6 +39,8 @@ export default function LiveProjection() {
   const [theme, setTheme] = useState('space');
   const [fontScale, setFontScale] = useState(1);
   const [song, setSong] = useState(null);
+  const [selectedSongId, setSelectedSongId] = useState(songId);
+  const [presentedSlide, setPresentedSlide] = useState(null);
   const [loading, setLoading] = useState(Boolean(songId));
   const [currentSlideIndex, setCurrentSlideIndex] = useState(0);
   const [isBlank, setIsBlank] = useState(false);
@@ -57,43 +60,35 @@ export default function LiveProjection() {
     return () => clearInterval(timer);
   }, []);
 
-  const loadSongById = useCallback(async (targetId) => {
-    if (!targetId) return;
-    try {
-      const res = await fetch(`/api.php?id=${encodeURIComponent(targetId)}`);
-      if (res.ok) {
-        const data = await res.json();
-        if (data && (data.id || data.title || data.lyrics || data.chords)) {
-          setSong(data);
-          setCurrentSlideIndex(0);
-        }
-      }
-    } catch (e) {
-      console.error('Failed to load song for projection:', e);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  // Fetch song details if songId provided
   useEffect(() => {
-    let active = true;
-    if (songId) {
-      fetch(`/api.php?id=${encodeURIComponent(songId)}`)
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (active && data && (data.id || data.title || data.lyrics || data.chords)) {
-            setSong(data);
-            setCurrentSlideIndex(0);
-          }
-        })
-        .catch(() => {})
-        .finally(() => {
-          if (active) setLoading(false);
-        });
-    }
-    return () => { active = false; };
-  }, [songId]);
+    const targetId = selectedSongId || songId;
+    if (!targetId) return undefined;
+    const controller = new AbortController();
+    const cachedSong = getCachedSongById(targetId, { lang: language });
+    Promise.resolve(cachedSong).then((cached) => {
+      if (cached && !controller.signal.aborted) setSong(cached);
+    });
+    fetch(`/api.php?id=${encodeURIComponent(targetId)}`, { signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (!controller.signal.aborted && String(data?.id) === String(targetId)) {
+          saveCachedSongDetail(data, language);
+          setSong(data);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [selectedSongId, songId, language]);
+
+  const applyPresentedSlide = useCallback((payload) => {
+    if (typeof payload?.text !== 'string') return;
+    setPresentedSlide(payload);
+    setIsBlank(Boolean(payload.blackout));
+    if (BEAMER_THEMES.some((theme) => theme.id === payload.theme)) setTheme(payload.theme);
+  }, []);
 
   // If live stage session provided (or active in local mesh), sync with live session
   useEffect(() => {
@@ -109,9 +104,8 @@ export default function LiveProjection() {
       if (typeof state.stage_message === 'string') {
         setStageMessage(state.stage_message);
       }
-      if (state.song_id && (!song || Number(song.id) !== Number(state.song_id))) {
-        loadSongById(state.song_id);
-      }
+      if (state.song_id) setSelectedSongId(state.song_id);
+      if (state.projection) applyPresentedSlide(state.projection);
       if (typeof state.section_index === 'number') {
         setCurrentSlideIndex(state.section_index);
       }
@@ -120,15 +114,14 @@ export default function LiveProjection() {
     return () => {
       unsub();
     };
-  }, [sessionId, song, loadSongById]);
+  }, [sessionId, applyPresentedSlide]);
 
   // Listen to BroadcastChannel & localStorage from Pro Studio Presenter Console
   useEffect(() => {
     const applyRemoteProjectionState = (payload) => {
       if (!payload || typeof payload !== 'object') return;
-      if (payload.songId && (!song || Number(song.id) !== Number(payload.songId))) {
-        loadSongById(payload.songId);
-      }
+      applyPresentedSlide(payload);
+      if (payload.songId) setSelectedSongId(payload.songId);
       if (typeof payload.slideIndex === 'number') {
         setCurrentSlideIndex(payload.slideIndex);
       }
@@ -149,30 +142,42 @@ export default function LiveProjection() {
       }
     };
 
+    if (sessionId) return undefined;
+    if (!songId) {
+      try {
+        applyRemoteProjectionState(JSON.parse(localStorage.getItem('wp_projection_live_state')));
+      } catch {
+        // A presenter may not have sent a slide yet.
+      }
+    }
     let bc = null;
     if (typeof window !== 'undefined' && 'BroadcastChannel' in window) {
       try {
         bc = new BroadcastChannel('worship_projection_sync');
         bc.onmessage = (ev) => applyRemoteProjectionState(ev.data);
-      } catch {}
+      } catch {
+        // The storage event can still deliver local projection updates.
+      }
     }
 
     const onStorage = (ev) => {
       if (ev.key === 'wp_projection_live_state' && ev.newValue) {
         try {
           applyRemoteProjectionState(JSON.parse(ev.newValue));
-        } catch {}
+        } catch {
+          // Ignore unreadable projection state.
+        }
       }
     };
     window.addEventListener('storage', onStorage);
 
     return () => {
       if (bc) {
-        try { bc.close(); } catch {}
+        bc.close();
       }
       window.removeEventListener('storage', onStorage);
     };
-  }, [song, loadSongById]);
+  }, [sessionId, songId, applyPresentedSlide]);
 
   // Parse lyrics into structured slides: [{ section: 'Տուն 1', text: '...' }]
   const slides = useMemo(() => {
@@ -236,15 +241,15 @@ export default function LiveProjection() {
   }, [song, loading]);
 
   const safeIndex = Math.min(Math.max(0, currentSlideIndex), Math.max(0, slides.length - 1));
-  const currentSlide = slides[safeIndex] || { section: '', text: '' };
+  const currentSlide = presentedSlide || slides[safeIndex] || { section: '', text: '' };
   const nextSlide = slides[safeIndex + 1] || null;
-  const displayTitle = song?.title ? getLocalizedTitle(song.title, language) : (song?.title_hy || 'Worship');
+  const displayTitle = presentedSlide?.title || (song?.title ? getLocalizedTitle(song.title, language) : (song?.title_hy || 'Worship'));
 
   const goToSlide = useCallback(
     (index) => {
       const clamped = Math.max(0, Math.min(slides.length - 1, index));
       setCurrentSlideIndex(clamped);
-      if (liveStageSync.sessionId) {
+      if (liveStageSync.isLeader) {
         liveStageSync.broadcastState({
           section_index: clamped,
           section_name: slides[clamped]?.section || '',

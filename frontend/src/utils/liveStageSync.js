@@ -14,10 +14,24 @@ class LiveStageSyncService {
     this.pollIntervalId = null;
     this.lastVersion = 0;
     this.currentState = null;
+    this.pendingState = null;
+    this.sendingState = false;
+    this.refreshState = null;
     this.subscribers = new Set();
     this.discoverySubscribers = new Set();
 
     if (typeof window !== 'undefined') {
+      window.addEventListener('online', () => {
+        this.flushState();
+        this.refreshState?.();
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          this.flushState();
+          this.refreshState?.();
+        }
+      });
+
       if ('BroadcastChannel' in window) {
         try {
           this.channel = new BroadcastChannel('wp_live_stage_mesh');
@@ -89,6 +103,11 @@ class LiveStageSyncService {
     if (!state) return;
     if (state.version && state.version <= this.lastVersion) return;
     this.lastVersion = state.version || Date.now();
+    try {
+      localStorage.setItem(`wp_stage_state_${this.sessionId}`, JSON.stringify(state));
+    } catch {
+      // Keep the state in memory when storage is unavailable.
+    }
     this.emit(state);
   }
 
@@ -211,6 +230,11 @@ class LiveStageSyncService {
 
   // Leader starts or updates stage session
   startSession(sessionId, leaderName = 'Worship Leader', initialState = {}) {
+    if (sessionId !== this.sessionId) {
+      this.lastVersion = 0;
+      this.currentState = null;
+      this.pendingState = null;
+    }
     this.sessionId = sessionId;
     this.isLeader = true;
     this.leaderName = leaderName || 'Worship Leader';
@@ -238,6 +262,11 @@ class LiveStageSyncService {
 
   // Follower joins stage session
   joinSession(sessionId) {
+    if (sessionId !== this.sessionId) {
+      this.lastVersion = 0;
+      this.currentState = null;
+      this.pendingState = null;
+    }
     this.sessionId = sessionId;
     this.isLeader = false;
     try {
@@ -261,7 +290,8 @@ class LiveStageSyncService {
     this.stopPolling();
     this.sessionId = null;
     this.isLeader = false;
-    this.currentState = null;
+    this.lastVersion = 0;
+    this.pendingState = null;
     try {
       localStorage.removeItem('wp_active_stage_session');
       localStorage.removeItem('wp_active_stage_role');
@@ -280,14 +310,8 @@ class LiveStageSyncService {
       session_id: this.sessionId,
       leader_name: this.leaderName,
       ...stateUpdate,
-      version: Date.now(),
+      version: Math.max(Date.now(), this.lastVersion + 1),
     };
-
-    try {
-      localStorage.setItem(`wp_stage_state_${this.sessionId}`, JSON.stringify(payload));
-    } catch {
-      // ignore
-    }
 
     // 1. Broadcast locally (0ms latency to all local tabs & projection screens)
     if (this.channel) {
@@ -304,40 +328,87 @@ class LiveStageSyncService {
     this.handleIncomingState(payload);
     this.announceMeshPresence();
 
-    // 2. Push to server for remote band members
+    this.pendingState = payload;
+    await this.flushState();
+  }
+
+  broadcastProjection(projection) {
     try {
-      await fetch('/live_stage_api.php?action=broadcast_state', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
+      localStorage.setItem('wp_projection_live_state', JSON.stringify(projection));
     } catch {
-      // Offline fallback: mesh communication continues via local broadcast
+      // BroadcastChannel can still reach an open projection window.
+    }
+    if ('BroadcastChannel' in window) {
+      try {
+        const channel = new BroadcastChannel('worship_projection_sync');
+        channel.postMessage(projection);
+        channel.close();
+      } catch {
+        // Storage events and remote stage sync remain available.
+      }
+    }
+    if (this.isLeader) {
+      this.broadcastState({ projection });
+    }
+  }
+
+  async flushState() {
+    if (this.sendingState || !this.pendingState || navigator.onLine === false) return;
+    this.sendingState = true;
+    try {
+      while (this.pendingState) {
+        const payload = this.pendingState;
+        const response = await fetch('/live_stage_api.php?action=broadcast_state', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (!response.ok || !(await response.json()).ok) break;
+        if (this.pendingState === payload) this.pendingState = null;
+      }
+    } catch {
+      // Replay the latest local state when the connection returns.
+    } finally {
+      this.sendingState = false;
     }
   }
 
   startPolling() {
     this.stopPolling();
+    const sessionId = this.sessionId;
+    const controller = new AbortController();
+    let fetching = false;
     const fetchState = async () => {
-      if (!this.sessionId) return;
+      if (!sessionId || fetching || navigator.onLine === false) return;
+      fetching = true;
       try {
-        const res = await fetch(`/live_stage_api.php?action=get_state&session_id=${encodeURIComponent(this.sessionId)}`);
+        const res = await fetch(`/live_stage_api.php?action=get_state&session_id=${encodeURIComponent(sessionId)}`, {
+          cache: 'no-store',
+          signal: controller.signal,
+        });
         if (res.ok) {
           const json = await res.json();
-          if (json.ok && json.state) {
+          if (json.ok && json.state && !controller.signal.aborted) {
             this.handleIncomingState(json.state);
           }
         }
       } catch {
-        // Silent network failure — fallback to local mesh state
+        // Retain the last state until the server responds again.
+      } finally {
+        fetching = false;
       }
     };
 
+    this.refreshState = fetchState;
+    this.abortPoll = () => controller.abort();
     fetchState();
     this.pollIntervalId = window.setInterval(fetchState, 1200);
   }
 
   stopPolling() {
+    this.abortPoll?.();
+    this.abortPoll = null;
+    this.refreshState = null;
     if (this.pollIntervalId) {
       window.clearInterval(this.pollIntervalId);
       this.pollIntervalId = null;

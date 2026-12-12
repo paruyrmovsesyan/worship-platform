@@ -1020,6 +1020,7 @@ function App() {
               <Route path="/settings" element={<Settings />} />
               <Route path="/song-request" element={<SongRequest />} />
               <Route path="/notifications" element={<Notifications />} />
+              <Route path="/projection" element={<LiveProjection />} />
               <Route path="/projection/:songId" element={<LiveProjection />} />
               <Route path="/projection/live/:sessionId" element={<LiveProjection />} />
               <Route path="/service-planner" element={<ServicePlanner />} />

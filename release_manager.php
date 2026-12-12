@@ -165,9 +165,12 @@ function wp_release_copy_stream_to_file($stream, string $destination): bool {
         return false;
     }
 
-    stream_copy_to_stream($stream, $out);
-    fclose($out);
-    fclose($stream);
+    $copied = stream_copy_to_stream($stream, $out);
+    $closed = fclose($out);
+    if ($copied === false || !$closed) {
+        @unlink($tmpDestination);
+        return false;
+    }
 
     if (!@rename($tmpDestination, $destination)) {
         @unlink($tmpDestination);
@@ -228,6 +231,14 @@ function wp_release_apply_package(string $packagePath): array {
         return ['ok' => false, 'message' => 'Չհաջողվեց ստեղծել backup պանակը։'];
     }
 
+    // Publish the entry document only after all its assets are in place.
+    $releaseOrder = ['index.html' => 1, 'version.json' => 2];
+    usort($entries, static function (array $left, array $right) use ($rootPrefix, $releaseOrder): int {
+        $leftPath = ltrim(substr($left['path'], strlen($rootPrefix)), '/');
+        $rightPath = ltrim(substr($right['path'], strlen($rootPrefix)), '/');
+        return ($releaseOrder[$leftPath] ?? 0) <=> ($releaseOrder[$rightPath] ?? 0);
+    });
+
     $appliedFiles = [];
     $addedFiles = [];
     $overwrittenFiles = [];
@@ -272,7 +283,9 @@ function wp_release_apply_package(string $packagePath): array {
             return ['ok' => false, 'message' => 'Չհաջողվեց կարդալ ZIP-ի `' . $relativePath . '` ֆայլը։'];
         }
 
-        if (!wp_release_copy_stream_to_file($stream, $destination)) {
+        $copied = wp_release_copy_stream_to_file($stream, $destination);
+        fclose($stream);
+        if (!$copied) {
             $zip->close();
             return ['ok' => false, 'message' => 'Չհաջողվեց փոխարինել `' . $relativePath . '` ֆայլը։'];
         }

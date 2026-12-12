@@ -1404,17 +1404,38 @@ if ($action === 'update_setlist_item' && $method === 'POST') {
   if (!$item) out(["error" => "Item not found"], 404);
   requireSetlistEditable($pdo, (int)$item['setlist_id'], $uid);
 
-  $target_key = array_key_exists('target_key', $d) ? normalizeNullable($d['target_key']) : ($item['target_key'] ?? null);
-  $notes = array_key_exists('notes', $d) ? normalizeNullable($d['notes']) : ($item['notes'] ?? null);
-  $capo = array_key_exists('capo', $d) ? (isset($d['capo']) && $d['capo'] !== '' ? (int)$d['capo'] : null) : (isset($item['capo']) && $item['capo'] !== null ? (int)$item['capo'] : null);
-  $is_required = array_key_exists('is_required', $d) ? (!empty($d['is_required']) ? 1 : 0) : (int)($item['is_required'] ?? 0);
-  $title = array_key_exists('title', $d) ? normalizeNullable($d['title']) : ($item['title'] ?? null);
-  $duration = array_key_exists('duration', $d) ? (isset($d['duration']) && $d['duration'] !== '' ? (int)$d['duration'] : null) : (isset($item['duration']) && $item['duration'] !== null ? (int)$item['duration'] : null);
-  $bpm = array_key_exists('bpm', $d) ? (isset($d['bpm']) && $d['bpm'] !== '' ? (int)$d['bpm'] : null) : (isset($item['bpm']) && $item['bpm'] !== null ? (int)$item['bpm'] : null);
-  $transition_type = array_key_exists('transition_type', $d) ? normalizeNullable($d['transition_type']) : ($item['transition_type'] ?? null);
-
   $pdo->beginTransaction();
   try {
+    $st = $pdo->prepare("SELECT * FROM setlist_items WHERE id = ? FOR UPDATE");
+    $st->execute([$item_id]);
+    $item = $st->fetch(PDO::FETCH_ASSOC);
+    if (!$item) {
+      $pdo->rollBack();
+      out(["error" => "Item not found"], 404);
+    }
+
+    $expected = $d['expected_item'] ?? null;
+    $current = [
+      "target_key" => normalizeNullable($item['target_key'] ?? null),
+      "capo" => isset($item['capo']) ? (int)$item['capo'] : null,
+    ];
+    if (is_array($expected) && (
+      normalizeNullable($expected['target_key'] ?? null) !== $current['target_key']
+      || (isset($expected['capo']) ? (int)$expected['capo'] : null) !== $current['capo']
+    )) {
+      $pdo->rollBack();
+      out(["ok" => false, "conflict" => $current], 409);
+    }
+
+    $target_key = array_key_exists('target_key', $d) ? normalizeNullable($d['target_key']) : ($item['target_key'] ?? null);
+    $notes = array_key_exists('notes', $d) ? normalizeNullable($d['notes']) : ($item['notes'] ?? null);
+    $capo = array_key_exists('capo', $d) ? (isset($d['capo']) && $d['capo'] !== '' ? (int)$d['capo'] : null) : (isset($item['capo']) && $item['capo'] !== null ? (int)$item['capo'] : null);
+    $is_required = array_key_exists('is_required', $d) ? (!empty($d['is_required']) ? 1 : 0) : (int)($item['is_required'] ?? 0);
+    $title = array_key_exists('title', $d) ? normalizeNullable($d['title']) : ($item['title'] ?? null);
+    $duration = array_key_exists('duration', $d) ? (isset($d['duration']) && $d['duration'] !== '' ? (int)$d['duration'] : null) : (isset($item['duration']) && $item['duration'] !== null ? (int)$item['duration'] : null);
+    $bpm = array_key_exists('bpm', $d) ? (isset($d['bpm']) && $d['bpm'] !== '' ? (int)$d['bpm'] : null) : (isset($item['bpm']) && $item['bpm'] !== null ? (int)$item['bpm'] : null);
+    $transition_type = array_key_exists('transition_type', $d) ? normalizeNullable($d['transition_type']) : ($item['transition_type'] ?? null);
+
       if ($item['item_type'] === 'section') {
         $upd = $pdo->prepare("
           UPDATE setlist_items
@@ -1497,6 +1518,19 @@ if ($action === 'reorder_setlist_items' && $method === 'POST') {
 
   $pdo->beginTransaction();
   try {
+    if (isset($d['expected_order']) && is_array($d['expected_order'])) {
+      $orderQuery = $pdo->prepare("SELECT id, title FROM setlist_items WHERE setlist_id = ? ORDER BY position, id FOR UPDATE");
+      $orderQuery->execute([$setlist_id]);
+      $currentRows = $orderQuery->fetchAll(PDO::FETCH_ASSOC);
+      $current = array_map('intval', array_column($currentRows, 'id'));
+      $requested = array_map('intval', array_column($items, 'id'));
+      if ($current !== array_map('intval', $d['expected_order']) || count($requested) !== count($current)
+          || array_diff($current, $requested)) {
+        $pdo->rollBack();
+        out(["ok" => false, "conflict" => $current, "rows" => $currentRows], 409);
+      }
+    }
+
     $st = $pdo->prepare("
       UPDATE setlist_items
       SET position=?

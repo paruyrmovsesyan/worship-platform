@@ -1,3 +1,4 @@
+import { expectedSongSettings, saveSetlistChange } from '../utils/setlistChanges';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -207,7 +208,7 @@ export default function SetlistEditorWeb() {
       title: item.title || '',
       duration: item.duration || '',
       bpm: validBpm,
-      capo: item.capo || '',
+      capo: item.capo ?? '',
       target_key: item.target_key || '',
       notes: item.notes || '',
       transition_type: item.transition_type || ''
@@ -219,19 +220,15 @@ export default function SetlistEditorWeb() {
   const handleItemEditSubmit = async (e) => {
     e.preventDefault();
     try {
-      const res = await fetch('/setlists_api.php?action=update_setlist_item', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          item_id: editingItem.id,
-          ...itemForm
-        })
-      });
-      const data = await res.json();
+      const data = await saveSetlistChange('update_setlist_item', {
+        item_id: editingItem.id,
+        ...itemForm,
+        expected_item: expectedSongSettings(editingItem),
+      }, t);
       if (data.ok) {
         setEditingItem(null);
         fetchSetlist();
-      } else {
+      } else if (!data.cancelled) {
         alert(data.error || t('setlists.errorOccurred'));
       }
     } catch (err) {
@@ -630,12 +627,16 @@ export default function SetlistEditorWeb() {
   };
 
   const persistReorder = async (nextItems) => {
-    const payload = nextItems.map((item, idx) => ({ id: item.id, position: idx + 1 }));
-    await fetch('/setlists_api.php?action=reorder_setlist_items', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ setlist_id: id, items: payload })
-    });
+    const data = await saveSetlistChange('reorder_setlist_items', {
+      setlist_id: id,
+      expected_order: items.map((item) => item.id),
+      items: nextItems.map((item, index) => ({ id: item.id, position: index + 1 })),
+    }, t, items);
+    if (!data.ok) {
+      if (!data.cancelled) alert(data.error || t('setlists.errorOccurred'));
+      fetchSetlist();
+      return;
+    }
     broadcastTabMessage('SETLIST_UPDATED', { setlistId: id });
   };
 

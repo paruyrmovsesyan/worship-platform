@@ -184,7 +184,7 @@ export default function WorshipStudioHub() {
 
   const sendSlideToHall = useCallback((idx, blackout = false, theme = projTheme) => {
     const target = slides[idx] || slides[0];
-    liveStageSync.broadcastProjection?.({
+    liveStageSync.broadcastProjection({
       title: songDetail ? getLocalizedTitle(songDetail.title, language) : '',
       section: target?.section || '',
       text: blackout ? '' : (target?.text || ''),
@@ -506,7 +506,12 @@ export default function WorshipStudioHub() {
                     <button
                       type="button"
                       className="wsh-secondary-btn"
-                      onClick={() => window.open('/live-projection', '_blank', 'noopener,noreferrer')}
+                      onClick={() => {
+                        sendSlideToHall(projSlideIdx, projBlackout);
+                        const session = liveStageSync.isLeader ? liveStageSync.sessionId : null;
+                        const url = session ? `/projection/live/${encodeURIComponent(session)}` : '/projection';
+                        window.open(url, '_blank', 'noopener,noreferrer');
+                      }}
                     >
                       ↗ {language === 'ru' ? 'Окно' : language === 'en' ? 'External' : 'Արտաքին'}
                     </button>

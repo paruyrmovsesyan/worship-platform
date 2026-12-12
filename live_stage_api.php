@@ -99,6 +99,16 @@ if ($action === 'broadcast_state') {
     $currentState['bpm'] = isset($payload['bpm']) ? (int)$payload['bpm'] : ($currentState['bpm'] ?? 0);
     $currentState['scroll_ratio'] = isset($payload['scroll_ratio']) ? (float)$payload['scroll_ratio'] : ($currentState['scroll_ratio'] ?? 0.0);
     $currentState['stage_message'] = isset($payload['stage_message']) ? trim((string)$payload['stage_message']) : ($currentState['stage_message'] ?? '');
+    if (is_array($payload['projection'] ?? null)) {
+        $projection = $payload['projection'];
+        $currentState['projection'] = [
+            'title' => mb_substr((string)($projection['title'] ?? ''), 0, 256),
+            'section' => mb_substr((string)($projection['section'] ?? ''), 0, 256),
+            'text' => mb_substr((string)($projection['text'] ?? ''), 0, 4000),
+            'blackout' => !empty($projection['blackout']),
+            'theme' => mb_substr((string)($projection['theme'] ?? ''), 0, 32),
+        ];
+    }
     $currentState['updated_at'] = $now;
     $currentState['version'] = $nowMs;
 

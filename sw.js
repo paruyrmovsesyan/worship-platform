@@ -1,6 +1,9 @@
 const CACHE_VERSION = "worship-v706";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const RUNTIME_CACHE = `${CACHE_VERSION}-runtime`;
+const BOOT_CACHE = "worship-verified-shell";
+const BOOT_SHELL = "/__offline__/app-shell";
+let bootCacheRefresh;
 const DATA_CACHE = `${CACHE_VERSION}-data`;
 const OFFLINE_FALLBACK = "/offline.html";
 const SONGS_SNAPSHOT_KEY = "/__offline__/songs";
@@ -25,8 +28,6 @@ const SETLIST_READ_ACTIONS = new Set([
 ]);
 
 const APP_SHELL = [
-  "/",
-  "/index.html",
   "/setlist_public.html",
   "/page_unavailable.html",
   "/nav.css",
@@ -37,7 +38,7 @@ const APP_SHELL = [
   "/app.js",
   "/site_guard.js",
   "/fav_bridge.js",
-  "/manifest.json?v=13",
+  "/manifest.json?v=14",
   "/favicon.png?v=2",
   "/apple-touch-icon-v8.png",
   "/icon-192-v8.png",
@@ -79,18 +80,21 @@ const OFFLINE_PAGES = [
 
 self.addEventListener("install", function(event) {
   event.waitUntil(
-    caches.open(STATIC_CACHE).then(async function(cache) {
-      for (const item of APP_SHELL) {
-        try {
-          const response = await fetch(item, { cache: "no-store" });
-          if (isValidStaticAssetResponse(new URL(item, self.location.origin), response)) {
-            await cache.put(item, response);
+    Promise.all([
+      refreshBootCache(),
+      caches.open(STATIC_CACHE).then(async function(cache) {
+        await Promise.all(APP_SHELL.map(async function(item) {
+          try {
+            const response = await fetchWithTimeout(item, NAVIGATION_TIMEOUT_MS, { cache: "no-store" });
+            if (isValidStaticAssetResponse(new URL(item, self.location.origin), response)) {
+              await cache.put(item, response);
+            }
+          } catch {
+            // Optional resources can be cached later.
           }
-        } catch (e) {
-          // ignore individual item failure so installation never aborts
-        }
-      }
-    })
+        }));
+      })
+    ])
   );
   self.skipWaiting();
 });
@@ -101,7 +105,7 @@ self.addEventListener("activate", function(event) {
       return Promise.all(
         cacheNames.map(function(cacheName) {
           const isCurrentUserCache = cacheName.startsWith(USER_CACHE_PREFIX);
-          if (![STATIC_CACHE, RUNTIME_CACHE, DATA_CACHE].includes(cacheName) && !isCurrentUserCache) {
+          if (/^worship-v\d+-/.test(cacheName) && ![STATIC_CACHE, RUNTIME_CACHE, DATA_CACHE].includes(cacheName) && !isCurrentUserCache) {
             return caches.delete(cacheName);
           }
         })
@@ -290,6 +294,41 @@ function isValidStaticAssetResponse(url, response) {
   return true;
 }
 
+function refreshBootCache() {
+  if (bootCacheRefresh) return bootCacheRefresh;
+  bootCacheRefresh = (async function() {
+    try {
+      const cache = await caches.open(BOOT_CACHE);
+      const response = await fetchWithTimeout("/index.html", NAVIGATION_TIMEOUT_MS, { cache: "no-store" });
+      if (!response.ok || !(response.headers.get("Content-Type") || "").includes("text/html")) return;
+      const html = await response.clone().text();
+      if (!/<div\b[^>]*\bid=["']root["']/i.test(html)) return;
+
+      const assetPaths = new Set(Array.from(
+        html.matchAll(/<(?:script|link)\b[^>]*\b(?:src|href)=["'](\/[^"'<> ]+\.(?:m?js|css)(?:\?[^"'<> ]*)?)["']/gi),
+        (match) => match[1]
+      ));
+      if (![...assetPaths].some((path) => /^\/assets\/index(?:-[\w-]+)?\.m?js(?:\?|$)/.test(path))) return;
+
+      await Promise.all([...assetPaths].map(async function(path) {
+        const url = new URL(path, self.location.origin);
+        if (url.origin !== self.location.origin) throw new Error("Non-local shell asset");
+        const cached = /^\/assets\/[^/]+-[\w-]+\.(?:m?js|css)$/.test(path) ? await cache.match(path) : null;
+        if (isValidStaticAssetResponse(url, cached)) return;
+        const asset = await fetchWithTimeout(path, NAVIGATION_TIMEOUT_MS, { cache: "no-store" });
+        if (!isValidStaticAssetResponse(url, asset)) throw new Error("Shell asset unavailable");
+        await cache.put(path, asset);
+      }));
+      await cache.put(BOOT_SHELL, response);
+    } catch {
+      // Keep the previous verified shell when any part of the update fails.
+    }
+  })().finally(function() {
+    bootCacheRefresh = null;
+  });
+  return bootCacheRefresh;
+}
+
 function isUserCacheableRequest(url) {
   const action = url.searchParams.get("action") || "";
   if (url.pathname === "/user_favorites_api.php") {
@@ -328,6 +367,10 @@ async function handleStaticAssetRequest(event) {
   if (!cached) {
     const runtimeCache = await caches.open(RUNTIME_CACHE);
     cached = await runtimeCache.match(request);
+  }
+  if (!cached) {
+    const bootCache = await caches.open(BOOT_CACHE);
+    cached = await bootCache.match(request);
   }
   const validCached = isValidStaticAssetResponse(url, cached);
   if (cached && !validCached) {
@@ -470,9 +513,16 @@ async function handleNavigateRequest(event) {
       for (const key of cacheKeys) {
         await cache.put(key, copy.clone());
       }
+      if (url.pathname === "/" || url.pathname === "/index.html") {
+        event.waitUntil(refreshBootCache());
+      }
     }
     return networkResponse;
   } catch (err) {
+    if (appNavigation || !url.pathname.includes(".")) {
+      const verifiedShell = await caches.match(BOOT_SHELL, { cacheName: BOOT_CACHE });
+      if (verifiedShell) return verifiedShell;
+    }
     for (const key of cacheKeys) {
       const cached = await caches.match(key);
       if (cached) return cached;

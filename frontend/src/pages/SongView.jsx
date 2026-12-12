@@ -1,3 +1,4 @@
+import { expectedSongSettings, saveSetlistChange } from '../utils/setlistChanges';
 import { applyPendingFavoriteIds, mergePendingFavorites, saveFavoriteIntent } from '../utils/favoriteSync';
 import React, { Suspense, useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
@@ -1383,10 +1384,28 @@ export default function SongView() {
     if (!itemId || savingKeyToSetlist) return;
 
     setSavingKeyToSetlist(true);
-    // Instant optimistic feedback
+    try {
+      const currentItem = setlistNavData?.current || getCachedSetlistItem(setlistId, id, itemId);
+      const data = await saveSetlistChange('update_setlist_item', {
+        item_id: itemId,
+        target_key: soundingKey,
+        capo,
+        expected_item: expectedSongSettings(currentItem),
+      }, t);
+      if (!data.ok) {
+        if (!data.cancelled) alert(data.error || t('setlists.errorOccurred'));
+        return;
+      }
+    } catch (error) {
+      console.error(error);
+      alert(t('setlists.errorOccurred'));
+      return;
+    } finally {
+      setSavingKeyToSetlist(false);
+    }
     setKeySavedFeedback(true);
 
-    // Optimistically update setlistNavData state
+    // Reflect the saved values in the reader and offline navigation.
     setSetlistNavData((prev) => {
       if (!prev) return prev;
       return {
@@ -1428,26 +1447,7 @@ export default function SongView() {
       window.dispatchEvent(new CustomEvent('worship:setlists-changed'));
     }
 
-    try {
-      const res = await fetch('/setlists_api.php?action=update_setlist_item', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          item_id: itemId,
-          target_key: soundingKey,
-          capo,
-        }),
-      });
-      const data = await res.json();
-      if (!data.ok) {
-        alert(data.error || 'Failed to save key in setlist');
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setSavingKeyToSetlist(false);
-      setTimeout(() => setKeySavedFeedback(false), 2500);
-    }
+    setTimeout(() => setKeySavedFeedback(false), 2500);
   };
 
   const searchParams = new URLSearchParams(location.search);

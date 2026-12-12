@@ -2,14 +2,10 @@
   "name": "Worship Platform",
   "short_name": "Worship Platform",
   "description": "Worship Platform - Equip your worship team with chord charts, setlists, and collaboration tools.",
-  "start_url": "/",
+  "start_url": "/?source=pwa",
+  "scope": "/",
   "id": "/",
   "display": "standalone",
-  "display_override": [
-    "window-controls-overlay",
-    "standalone",
-    "minimal-ui"
-  ],
   "categories": [
     "music",
     "productivity",
