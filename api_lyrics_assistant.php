@@ -599,19 +599,52 @@ function wp_lyrics_detect_line_lang(string $line): string {
 }
 
 function wp_lyrics_collapse_blank_lines(array $lines): string {
-    $out = [];
-    $prevBlank = false;
-    foreach ($lines as $l) {
-        $t = rtrim($l);
-        if (trim($t) === '') {
-            if (!$prevBlank && !empty($out)) {
-                $out[] = '';
-                $prevBlank = true;
+    // Trim leading/trailing empty lines first
+    $trimmed = array_map(fn($l) => rtrim((string)$l), $lines);
+    while (!empty($trimmed) && trim($trimmed[0]) === '') array_shift($trimmed);
+    while (!empty($trimmed) && trim($trimmed[count($trimmed) - 1]) === '') array_pop($trimmed);
+    if (empty($trimmed)) return '';
+
+    // Detect ProPresenter-style double-spaced files (single blank line after almost every line)
+    $nonEmptyCount = 0;
+    $singleGapCount = 0;
+    $consecutiveNonEmpty = 0;
+    $n = count($trimmed);
+    for ($i = 0; $i < $n; $i++) {
+        if (trim($trimmed[$i]) !== '') {
+            $nonEmptyCount++;
+            if ($i + 1 < $n && trim($trimmed[$i + 1]) !== '') {
+                $consecutiveNonEmpty++;
+            } elseif ($i + 2 < $n && trim($trimmed[$i + 1]) === '' && trim($trimmed[$i + 2]) !== '') {
+                $singleGapCount++;
             }
-        } else {
-            $out[] = $t;
-            $prevBlank = false;
         }
+    }
+
+    $isDoubleSpaced = ($nonEmptyCount >= 3 && $consecutiveNonEmpty <= 1 && ($singleGapCount / max(1, $nonEmptyCount - 1)) >= 0.7);
+
+    $out = [];
+    $blankRun = 0;
+    foreach ($trimmed as $l) {
+        if (trim($l) === '') {
+            $blankRun++;
+            continue;
+        }
+        if (!empty($out)) {
+            if ($isDoubleSpaced) {
+                // Single blank line was just ProPresenter slide spacing -> remove it;
+                // 2+ blank lines represent a real stanza break -> keep 1 blank line.
+                if ($blankRun >= 2) {
+                    $out[] = '';
+                }
+            } else {
+                if ($blankRun >= 1) {
+                    $out[] = '';
+                }
+            }
+        }
+        $out[] = $l;
+        $blankRun = 0;
     }
     return trim(implode("\n", $out));
 }
