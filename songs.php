@@ -824,6 +824,7 @@ button.section-tab.nav-item.active svg { stroke:#fff; }
                 <option value="all">Բոլորը</option>
                 <option value="new">➕ Միայն նորերը</option>
                 <option value="update_empty">🟡 Կա բազայում, առանց բառերի</option>
+                <option value="matched_import">⏪ Համընկնող իմպորտից (տեղափոխել սևագիր)</option>
                 <option value="update_has">⚪ Կա բազայում, արդեն բառեր ունի</option>
                 <option value="bilingual">🌐 Միայն երկլեզուները</option>
               </select>
@@ -870,9 +871,14 @@ button.section-tab.nav-item.active svg { stroke:#fff; }
 
       <div class="editor-footer" style="justify-content:space-between; gap:10px; flex-wrap:wrap;">
         <span id="bfiStatusMsg" style="font-size:12px; font-weight:600; color:var(--muted); align-self:center;"></span>
-        <button type="button" id="bfiImportBtn" class="btn btn-primary" style="padding:12px 24px; font-weight:700;" disabled>
-          📥 <?= __('Ներմուծել ընտրվածները') ?>
-        </button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <button type="button" id="bfiMoveToDraftBtn" class="btn" hidden style="padding:11px 16px; font-weight:700; background:rgba(245,158,11,0.14); color:#b45309; border:1px solid rgba(245,158,11,0.45);">
+            ⏪ <?= __('Բառերը տեղափոխել սևագիր') ?>
+          </button>
+          <button type="button" id="bfiImportBtn" class="btn btn-primary" style="padding:12px 24px; font-weight:700;" disabled>
+            📥 <?= __('Ներմուծել ընտրվածները') ?>
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -3403,6 +3409,7 @@ const bfiDeselectAllBtn = $('bfiDeselectAllBtn');
 const bfiTableBody = $('bfiTableBody');
 const bfiStatusMsg = $('bfiStatusMsg');
 const bfiImportBtn = $('bfiImportBtn');
+const bfiMoveToDraftBtn = $('bfiMoveToDraftBtn');
 const bfiPreviewBox = $('bfiPreviewBox');
 const bfiPreviewCloseBtn = $('bfiPreviewCloseBtn');
 const bfiPreviewTitle = $('bfiPreviewTitle');
@@ -3455,6 +3462,7 @@ function bfiMatchesCurrentFilter(song) {
   }
   if (filter === 'new' && song.action !== 'create') return false;
   if (filter === 'update_empty' && !(song.action === 'update' && !song.has_existing_lyrics)) return false;
+  if (filter === 'matched_import' && !song.lyrics_matches_import) return false;
   if (filter === 'update_has' && !(song.action === 'update' && song.has_existing_lyrics)) return false;
   if (filter === 'bilingual' && !song.is_bilingual) return false;
   return true;
@@ -3466,6 +3474,11 @@ function bfiUpdateSelectedCounter() {
   const newSelected = selected.filter(s => s.action === 'create').length;
   const updSelected = selected.filter(s => s.action === 'update').length;
   if (bfiSelectedCount) bfiSelectedCount.textContent = String(totalSelected);
+  if (bfiMoveToDraftBtn) {
+    const movableIds = selected.filter(s => s.action === 'update' && s.has_existing_lyrics && s.matched_id).length;
+    bfiMoveToDraftBtn.hidden = movableIds === 0;
+    bfiMoveToDraftBtn.textContent = `⏪ Բառերը տեղափոխել սևագիր (${movableIds})`;
+  }
   if (bfiImportBtn) {
     bfiImportBtn.disabled = totalSelected === 0;
     const parts = [];
@@ -3874,6 +3887,46 @@ bfiDeselectAllBtn?.addEventListener('click', () => {
   });
   renderBfiTable();
   bfiUpdateSelectedCounter();
+});
+
+bfiMoveToDraftBtn?.addEventListener('click', async () => {
+  const ids = Array.from(new Set(
+    bfiParsedSongs
+      .filter(s => s._selected && s.action === 'update' && s.has_existing_lyrics && s.matched_id)
+      .map(s => Number(s.matched_id))
+      .filter(Boolean)
+  ));
+  if (!ids.length) {
+    showNotice('Ընտրեք բազայում բառեր ունեցող երգեր', 'error');
+    return;
+  }
+  if (!confirm(`Տեղափոխե՞լ ընտրված ${ids.length} երգերի հրապարակված բառերը «Սևագիր բառեր» բաժին։\nԿայքում այդ երգերի բառերը կթաքցվեն, մինչև ուղղեք ու նորից հրապարակեք։`)) {
+    return;
+  }
+  bfiMoveToDraftBtn.disabled = true;
+  bfiMoveToDraftBtn.textContent = '⏳ Տեղափոխվում է...';
+  try {
+    const res = await fetch('api_lyrics_assistant.php?action=move_lyrics_to_draft', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ids })
+    });
+    const json = await res.json();
+    if (!res.ok || !json.ok) {
+      throw new Error(json.error || 'Չհաջողվեց տեղափոխել սևագիր');
+    }
+    showNotice(`⏪ ${json.moved_count} երգի բառեր տեղափոխվեցին «📝 Սևագրեր» բաժին ✅`, 'success');
+    batchFileImportPane.classList.remove('is-active');
+    bfiParsedSongs = [];
+    await fetchSongs();
+    const draftsChip = document.querySelector('#songsQuickChips .admin-chip[data-song-chip="drafts"]');
+    if (draftsChip) window.applySongQuickChip('drafts', draftsChip);
+  } catch (err) {
+    showNotice(err.message || 'Սխալ տեղափոխելու ժամանակ', 'error');
+  } finally {
+    bfiMoveToDraftBtn.disabled = false;
+    bfiUpdateSelectedCounter();
+  }
 });
 
 bfiImportBtn?.addEventListener('click', async () => {

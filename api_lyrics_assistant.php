@@ -989,6 +989,22 @@ if ($action === 'parse_file_import') {
         $titleLang = wp_lyrics_detect_line_lang($es['title']);
         $titleLat = ($titleLang === 'hy') ? wp_lyrics_translit_hy_to_lat($es['title']) : '';
 
+        $dbLyricsTrim = $bestMatch ? trim((string)($bestMatch['lyrics'] ?? '')) : '';
+        $normBody = function(string $s): string {
+            return trim(preg_replace('/\s+/u', ' ', str_replace(["\r\n", "\r"], "\n", $s)));
+        };
+        $lyricsMatchesImport = false;
+        if ($dbLyricsTrim !== '') {
+            $dbBodyNorm = $normBody($dbLyricsTrim);
+            foreach (['lyrics_hy', 'lyrics_other', 'lyrics_both', 'lyrics_raw'] as $lk) {
+                $candBody = trim((string)($analysis[$lk] ?? ''));
+                if ($candBody !== '' && $normBody($candBody) === $dbBodyNorm) {
+                    $lyricsMatchesImport = true;
+                    break;
+                }
+            }
+        }
+
         $matchedResults[] = [
             'source_file' => $es['source_file'] ?? '',
             'extracted_title' => $es['title'],
@@ -1010,7 +1026,8 @@ if ($action === 'parse_file_import') {
             'is_template' => !empty($es['is_template']),
             'matched_id' => $bestMatch ? (int)$bestMatch['id'] : null,
             'matched_title' => $bestMatch ? $bestMatch['title'] : null,
-            'has_existing_lyrics' => $bestMatch ? !empty(trim((string)$bestMatch['lyrics'])) : false,
+            'has_existing_lyrics' => $dbLyricsTrim !== '',
+            'lyrics_matches_import' => $lyricsMatchesImport,
             'action' => $bestMatch ? 'update' : 'create',
         ];
     }
@@ -1179,6 +1196,36 @@ if ($action === 'batch_import_songs') {
         'total' => $updatedCount + $createdCount,
         'status' => $importStatus,
     ]);
+}
+
+// =========================================================================
+// ACTION: move_lyrics_to_draft (move live lyrics -> draft_lyrics, clear live)
+// =========================================================================
+if ($action === 'move_lyrics_to_draft') {
+    $rawInput = file_get_contents('php://input');
+    $data = @json_decode($rawInput, true) ?: $_POST;
+    $ids = array_values(array_unique(array_filter(array_map('intval', is_array($data['ids'] ?? null) ? $data['ids'] : []), fn($v) => $v > 0)));
+
+    if (empty($ids)) {
+        wp_lyrics_out(['ok' => false, 'error' => 'Երգեր չեն ընտրվել'], 400);
+    }
+
+    $pdo = wp_runtime_open_pdo();
+    try {
+        $colChk = $pdo->query("SHOW COLUMNS FROM songs LIKE 'draft_lyrics'");
+        if (!$colChk || !$colChk->fetch()) {
+            $pdo->exec("ALTER TABLE songs ADD COLUMN draft_lyrics MEDIUMTEXT NULL");
+        }
+        $stmt = $pdo->prepare("UPDATE songs SET draft_lyrics = lyrics, lyrics = '' WHERE id = ? AND TRIM(COALESCE(lyrics, '')) != ''");
+        $moved = 0;
+        foreach ($ids as $sid) {
+            $stmt->execute([$sid]);
+            $moved += $stmt->rowCount();
+        }
+        wp_lyrics_out(['ok' => true, 'moved_count' => $moved]);
+    } catch (\Throwable $e) {
+        wp_lyrics_out(['ok' => false, 'error' => 'DB սխալ՝ ' . $e->getMessage()], 500);
+    }
 }
 
 // =========================================================================
