@@ -3341,9 +3341,6 @@ let bfiParsedSongs = [];
 let bfiPreviewIdx = -1;
 
 function bfiResolveLyrics(song) {
-  if (song.custom_lyrics !== undefined && song.custom_lyrics !== null) {
-    return song.custom_lyrics;
-  }
   const mode = song.lang_mode || bfiGlobalLangMode?.value || 'hy';
   if (!song.is_bilingual) {
     return song.lyrics_raw || song.extracted_lyrics || '';
@@ -3352,6 +3349,28 @@ function bfiResolveLyrics(song) {
   if (mode === 'other') return song.lyrics_other || song.lyrics_raw || '';
   if (mode === 'both') return song.lyrics_both || song.lyrics_raw || '';
   return song.lyrics_raw || song.extracted_lyrics || '';
+}
+
+function bfiSaveLyricsForMode(song, text, modeOverride = null) {
+  const mode = modeOverride || song.lang_mode || bfiGlobalLangMode?.value || 'hy';
+  const cleanText = String(text ?? '');
+  if (!song.is_bilingual) {
+    song.lyrics_raw = cleanText;
+    song.extracted_lyrics = cleanText;
+  } else if (mode === 'hy') {
+    song.lyrics_hy = cleanText;
+    const otherLabel = song.other_lang === 'ru' ? '--- Русский ---' : '--- English ---';
+    song.lyrics_both = song.lyrics_other ? `${cleanText}\n\n${otherLabel}\n${song.lyrics_other}` : cleanText;
+  } else if (mode === 'other') {
+    song.lyrics_other = cleanText;
+    const otherLabel = song.other_lang === 'ru' ? '--- Русский ---' : '--- English ---';
+    song.lyrics_both = song.lyrics_hy ? `${song.lyrics_hy}\n\n${otherLabel}\n${cleanText}` : cleanText;
+  } else if (mode === 'both') {
+    song.lyrics_both = cleanText;
+  } else {
+    song.lyrics_raw = cleanText;
+  }
+  song._edited = true;
 }
 
 function bfiUpdateSelectedCounter() {
@@ -3544,7 +3563,7 @@ async function handleBfiUploadFiles(rawFiles) {
         allSongs.push({
           ...s,
           lang_mode: defaultLang,
-          custom_lyrics: null,
+          _edited: false,
           _selected: shouldAutoSelect,
         });
       });
@@ -3626,7 +3645,7 @@ function renderBfiTable() {
       </td>
       <td style="padding:9px 12px; font-weight:700; color:var(--text);">
         <div>${escapeHtml(song.extracted_title || 'Անանուն')}</div>
-        <div style="font-size:11px; color:var(--muted); font-weight:500;">${escapeHtml(song.title_lat || song.source_file || '—')} · ${lyricsLines} տող${song.custom_lyrics !== null ? ' · ✏️ խմբագրված' : ''}</div>
+        <div style="font-size:11px; color:var(--muted); font-weight:500;">${escapeHtml(song.title_lat || song.source_file || '—')} · ${lyricsLines} տող${song._edited ? ' · ✏️ խմբագրված' : ''}</div>
       </td>
       <td style="padding:9px 12px;">
         ${statusPill}
@@ -3655,11 +3674,18 @@ bfiTableBody?.addEventListener('change', (e) => {
   const sel = e.target.closest('.bfi-row-lang');
   if (sel) {
     const idx = Number(sel.dataset.idx);
-    if (bfiParsedSongs[idx]) {
-      bfiParsedSongs[idx].lang_mode = sel.value;
-      bfiParsedSongs[idx].custom_lyrics = null;
+    const song = bfiParsedSongs[idx];
+    if (song) {
+      // Preserve any live edits made in the preview box before switching language
       if (bfiPreviewIdx === idx && !bfiPreviewBox.hidden) {
-        bfiPreviewLyrics.value = bfiResolveLyrics(bfiParsedSongs[idx]);
+        const prevMode = song.lang_mode || bfiGlobalLangMode?.value || 'hy';
+        if (bfiPreviewLyrics.value !== bfiResolveLyrics(song)) {
+          bfiSaveLyricsForMode(song, bfiPreviewLyrics.value, prevMode);
+        }
+      }
+      song.lang_mode = sel.value;
+      if (bfiPreviewIdx === idx && !bfiPreviewBox.hidden) {
+        bfiPreviewLyrics.value = bfiResolveLyrics(song);
       }
       renderBfiTable();
     }
@@ -3690,7 +3716,7 @@ bfiPreviewSaveBtn?.addEventListener('click', () => {
   const song = bfiParsedSongs[bfiPreviewIdx];
   song.extracted_title = bfiPreviewTitle.value.trim() || song.extracted_title;
   song.title_lat = bfiPreviewTitleLat.value.trim();
-  song.custom_lyrics = bfiPreviewLyrics.value;
+  bfiSaveLyricsForMode(song, bfiPreviewLyrics.value);
   bfiPreviewBox.hidden = true;
   renderBfiTable();
   showNotice('Երգի փոփոխությունը պահպանվեց իմպորտի ցանկում', 'success');
@@ -3698,10 +3724,16 @@ bfiPreviewSaveBtn?.addEventListener('click', () => {
 
 bfiGlobalLangMode?.addEventListener('change', () => {
   const mode = bfiGlobalLangMode.value;
+  if (bfiPreviewIdx >= 0 && bfiParsedSongs[bfiPreviewIdx] && !bfiPreviewBox.hidden) {
+    const curSong = bfiParsedSongs[bfiPreviewIdx];
+    const prevMode = curSong.lang_mode || 'hy';
+    if (bfiPreviewLyrics.value !== bfiResolveLyrics(curSong)) {
+      bfiSaveLyricsForMode(curSong, bfiPreviewLyrics.value, prevMode);
+    }
+  }
   bfiParsedSongs.forEach(s => {
     if (s.is_bilingual) {
       s.lang_mode = mode;
-      s.custom_lyrics = null;
     }
   });
   if (bfiPreviewIdx >= 0 && bfiParsedSongs[bfiPreviewIdx] && !bfiPreviewBox.hidden) {
