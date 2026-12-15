@@ -556,18 +556,349 @@ Return ONLY a valid JSON:
 }
 
 // =========================================================================
-// ACTION: parse_file_import (PPTX, DOCX, TXT, ChordPro)
+// Helpers for Bulk File / ProPresenter / Bilingual Import
+// =========================================================================
+function wp_lyrics_translit_hy_to_lat(string $text): string {
+    static $map = [
+        'Ա'=>'A','Բ'=>'B','Գ'=>'G','Դ'=>'D','Ե'=>'Ye','Զ'=>'Z','Է'=>'E','Ը'=>'Y','Թ'=>'T','Ժ'=>'Zh',
+        'Ի'=>'I','Լ'=>'L','Խ'=>'Kh','Ծ'=>'Ts','Կ'=>'K','Հ'=>'H','Ձ'=>'Dz','Ղ'=>'Gh','Ճ'=>'Ch','Մ'=>'M',
+        'Յ'=>'Y','Ն'=>'N','Շ'=>'Sh','Ո'=>'Vo','Չ'=>'Ch','Պ'=>'P','Ջ'=>'J','Ռ'=>'R','Ս'=>'S','Վ'=>'V',
+        'Տ'=>'T','Ր'=>'R','Ց'=>'Ts','Ւ'=>'U','Փ'=>'P','Ք'=>'Q','Օ'=>'O','Ֆ'=>'F','և'=>'ev','Եվ'=>'Ev','ԵՎ'=>'EV',
+        'ա'=>'a','բ'=>'b','գ'=>'g','դ'=>'d','ե'=>'e','զ'=>'z','է'=>'e','ը'=>'y','թ'=>'t','ժ'=>'zh',
+        'ի'=>'i','լ'=>'l','խ'=>'kh','ծ'=>'ts','կ'=>'k','հ'=>'h','ձ'=>'dz','ղ'=>'gh','ճ'=>'ch','մ'=>'m',
+        'յ'=>'y','ն'=>'n','շ'=>'sh','ո'=>'o','չ'=>'ch','պ'=>'p','ջ'=>'j','ռ'=>'r','ս'=>'s','վ'=>'v',
+        'տ'=>'t','ր'=>'r','ց'=>'ts','ւ'=>'u','փ'=>'p','ք'=>'q','օ'=>'o','ֆ'=>'f',
+        'ու'=>'u','Ու'=>'U','ՈՒ'=>'U',
+    ];
+    $out = strtr($text, $map);
+    $out = preg_replace('/\s+/u', ' ', trim($out));
+    return $out;
+}
+
+function wp_lyrics_clean_import_title(string $raw): string {
+    $t = trim($raw);
+    $t = preg_replace('/^\xEF\xBB\xBF/', '', $t);
+    $t = preg_replace('/^title\s*:\s*/iu', '', $t);
+    $t = preg_replace('/\.(pro|txt|docx|pptx|chordpro|cho|crd)$/iu', '', $t);
+    $t = preg_replace('/\s*-\s*copy(\s*\(\d+\))?$/iu', '', $t);
+    $t = preg_replace('/\s*\+\s*$/u', '', $t);
+    $t = preg_replace('/\s+/u', ' ', trim($t));
+    return $t;
+}
+
+function wp_lyrics_detect_line_lang(string $line): string {
+    $t = trim($line);
+    if ($t === '') return 'neutral';
+    $hy = preg_match_all('/[\x{0531}-\x{0587}]/u', $t);
+    $ru = preg_match_all('/[\x{0400}-\x{04FF}]/u', $t);
+    $en = preg_match_all('/[A-Za-z]/', $t);
+    if ($hy === 0 && $ru === 0 && $en === 0) return 'neutral';
+    if ($hy >= $ru && $hy >= $en && $hy > 0) return 'hy';
+    if ($ru >= $hy && $ru >= $en && $ru > 0) return 'ru';
+    return 'en';
+}
+
+function wp_lyrics_collapse_blank_lines(array $lines): string {
+    $out = [];
+    $prevBlank = false;
+    foreach ($lines as $l) {
+        $t = rtrim($l);
+        if (trim($t) === '') {
+            if (!$prevBlank && !empty($out)) {
+                $out[] = '';
+                $prevBlank = true;
+            }
+        } else {
+            $out[] = $t;
+            $prevBlank = false;
+        }
+    }
+    return trim(implode("\n", $out));
+}
+
+function wp_lyrics_analyze_bilingual(array $lyricLines): array {
+    $hyLines = [];
+    $enLines = [];
+    $ruLines = [];
+    $otherLines = [];
+    $rawLines = [];
+
+    $hyCount = 0;
+    $enCount = 0;
+    $ruCount = 0;
+
+    foreach ($lyricLines as $line) {
+        $trimmed = trim($line);
+        $rawLines[] = $trimmed;
+        if ($trimmed === '') {
+            continue;
+        }
+        $lang = wp_lyrics_detect_line_lang($trimmed);
+        if ($lang === 'hy') {
+            $hyLines[] = $trimmed;
+            $hyCount++;
+        } elseif ($lang === 'ru') {
+            $ruLines[] = $trimmed;
+            $otherLines[] = $trimmed;
+            $ruCount++;
+        } elseif ($lang === 'en') {
+            $enLines[] = $trimmed;
+            $otherLines[] = $trimmed;
+            $enCount++;
+        } else {
+            // Neutral (section markers like [Chorus], numbers, punctuation)
+            if ($hyCount > 0) $hyLines[] = $trimmed;
+            if ($enCount > 0 || $ruCount > 0) $otherLines[] = $trimmed;
+        }
+    }
+
+    $otherCount = $enCount + $ruCount;
+    $hasHy = $hyCount > 0;
+    $hasOther = $otherCount > 0;
+    $isBilingual = $hasHy && $hasOther;
+    $otherLang = $ruCount > $enCount ? 'ru' : ($enCount > 0 ? 'en' : '');
+    $primaryLang = $hyCount >= $otherCount ? ($hasHy ? 'hy' : ($otherLang ?: 'hy')) : ($otherLang ?: 'en');
+
+    $lyricsHy = trim(implode("\n", $hyLines));
+    $lyricsOther = trim(implode("\n", $otherLines));
+    $lyricsRaw = wp_lyrics_collapse_blank_lines($rawLines);
+
+    $lyricsBoth = $lyricsRaw;
+    if ($isBilingual) {
+        $otherLabel = $otherLang === 'ru' ? '--- Русский ---' : '--- English ---';
+        $lyricsBoth = $lyricsHy . "\n\n" . $otherLabel . "\n" . $lyricsOther;
+    }
+
+    return [
+        'lyrics_hy' => $lyricsHy,
+        'lyrics_other' => $lyricsOther,
+        'lyrics_both' => $lyricsBoth,
+        'lyrics_raw' => $lyricsRaw,
+        'is_bilingual' => $isBilingual,
+        'has_hy' => $hasHy,
+        'has_other' => $hasOther,
+        'other_lang' => $otherLang,
+        'primary_lang' => $primaryLang,
+        'hy_lines' => $hyCount,
+        'other_lines' => $otherCount,
+    ];
+}
+
+function wp_lyrics_parse_text_content(string $content, string $fileName): array {
+    $content = preg_replace('/^\xEF\xBB\xBF/', '', $content);
+    $content = str_replace(["\r\n", "\r"], "\n", $content);
+    $baseTitle = wp_lyrics_clean_import_title(pathinfo($fileName, PATHINFO_FILENAME));
+
+    $chunks = preg_split('/\n\s*[-=]{3,}\s*\n/', $content);
+    if (count($chunks) <= 1) {
+        $chunks = preg_split('/(?=\{title\s*:)/i', $content);
+    }
+
+    $results = [];
+    foreach ($chunks as $chunk) {
+        $chunk = trim($chunk);
+        if ($chunk === '') continue;
+
+        $songTitle = '';
+        $songArtist = '';
+        $songLyrics = [];
+        $songChords = [];
+
+        $lines = explode("\n", $chunk);
+        foreach ($lines as $idx => $line) {
+            $trimmed = trim($line);
+            if (preg_match('/\{title\s*:\s*([^}]+)\}/i', $trimmed, $m)) {
+                $songTitle = wp_lyrics_clean_import_title($m[1]);
+                continue;
+            }
+            if (preg_match('/\{artist\s*:\s*([^}]+)\}/i', $trimmed, $m)) {
+                $songArtist = trim($m[1]);
+                continue;
+            }
+            // ProPresenter header: "Title: Աբբա.pro" at the start of file
+            if ($idx <= 2 && $songTitle === '' && preg_match('/^title\s*:\s*(.+)$/iu', $trimmed, $m)) {
+                $songTitle = wp_lyrics_clean_import_title($m[1]);
+                continue;
+            }
+            if ($trimmed !== '' && preg_match('/^(\s*[A-G][#b]?(?:m|maj|min|dim|aug|sus\d?|7|9|add\d?)?(?:\/[A-G][#b]?)?\s*)+$/', $trimmed)) {
+                $songChords[] = $line;
+            } else {
+                $songLyrics[] = $line;
+            }
+        }
+
+        if ($songTitle === '') {
+            $songTitle = $baseTitle;
+        }
+
+        $analysis = wp_lyrics_analyze_bilingual($songLyrics);
+        if ($analysis['lyrics_raw'] === '' && empty($songChords)) continue;
+
+        $isTemplate = (mb_strtolower($songTitle) === 'template' || stripos($analysis['lyrics_raw'], 'English/Russian text here') !== false);
+
+        $results[] = [
+            'title' => $songTitle,
+            'artist' => $songArtist,
+            'lyrics' => $analysis['is_bilingual'] ? $analysis['lyrics_hy'] : $analysis['lyrics_raw'],
+            'chords' => trim(implode("\n", $songChords)),
+            'source_file' => $fileName,
+            'is_template' => $isTemplate,
+            'analysis' => $analysis,
+        ];
+    }
+    return $results;
+}
+
+function wp_lyrics_parse_single_file(string $fileName, string $tmpPath): array {
+    $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
+    $extractedSongs = [];
+
+    // 0. ZIP archive containing multiple songs
+    if ($ext === 'zip') {
+        if (!class_exists('ZipArchive')) return [];
+        $zip = new ZipArchive();
+        if ($zip->open($tmpPath) === true) {
+            for ($i = 0; $i < $zip->numFiles; $i++) {
+                $entryName = $zip->getNameIndex($i);
+                if (!$entryName || substr($entryName, -1) === '/') continue;
+                if (strpos($entryName, '__MACOSX/') !== false) continue;
+                $base = basename($entryName);
+                if ($base === '' || $base[0] === '.') continue;
+                $innerExt = strtolower(pathinfo($base, PATHINFO_EXTENSION));
+                if (!in_array($innerExt, ['txt', 'chordpro', 'cho', 'crd'], true)) continue;
+                $content = $zip->getFromIndex($i);
+                if ($content !== false && $content !== '') {
+                    foreach (wp_lyrics_parse_text_content($content, $base) as $s) {
+                        $extractedSongs[] = $s;
+                    }
+                }
+            }
+            $zip->close();
+        }
+        return $extractedSongs;
+    }
+
+    // 1. PPTX Parsing
+    if ($ext === 'pptx') {
+        if (!class_exists('ZipArchive')) return [];
+        $zip = new ZipArchive();
+        if ($zip->open($tmpPath) === true) {
+            $slidesText = [];
+            for ($i = 1; $i <= 500; $i++) {
+                $slideXml = $zip->getFromName("ppt/slides/slide{$i}.xml");
+                if ($slideXml === false) continue;
+                if (preg_match_all('/<a:t(?:\s[^>]*)?>(.*?)<\/a:t>/is', $slideXml, $matches)) {
+                    $slideParts = [];
+                    foreach ($matches[1] as $t) {
+                        $decoded = html_entity_decode(trim($t), ENT_QUOTES | ENT_XML1, 'UTF-8');
+                        if ($decoded !== '') $slideParts[] = $decoded;
+                    }
+                    if (!empty($slideParts)) $slidesText[] = implode("\n", $slideParts);
+                }
+            }
+            $zip->close();
+            if (!empty($slidesText)) {
+                $baseTitle = wp_lyrics_clean_import_title(pathinfo($fileName, PATHINFO_FILENAME));
+                $firstSlide = $slidesText[0];
+                $titleCandidate = (mb_strlen($firstSlide) < 60 && count(explode("\n", $firstSlide)) <= 2) ? wp_lyrics_clean_import_title($firstSlide) : $baseTitle;
+                $fullLyrics = implode("\n\n", array_slice($slidesText, ($titleCandidate === wp_lyrics_clean_import_title($firstSlide) ? 1 : 0)));
+                $analysis = wp_lyrics_analyze_bilingual(explode("\n", $fullLyrics));
+                $extractedSongs[] = [
+                    'title' => $titleCandidate,
+                    'artist' => '',
+                    'lyrics' => $analysis['is_bilingual'] ? $analysis['lyrics_hy'] : $analysis['lyrics_raw'],
+                    'chords' => '',
+                    'source_file' => $fileName,
+                    'is_template' => false,
+                    'analysis' => $analysis,
+                ];
+            }
+        }
+        return $extractedSongs;
+    }
+
+    // 2. DOCX Parsing
+    if ($ext === 'docx') {
+        if (!class_exists('ZipArchive')) return [];
+        $zip = new ZipArchive();
+        if ($zip->open($tmpPath) === true) {
+            $docXml = $zip->getFromName('word/document.xml');
+            $zip->close();
+            if ($docXml && preg_match_all('/<w:p(?:\s[^>]*)?>(.*?)<\/w:p>/is', $docXml, $pMatches)) {
+                $paragraphs = [];
+                foreach ($pMatches[1] as $pXml) {
+                    if (preg_match_all('/<w:t(?:\s[^>]*)?>(.*?)<\/w:t>/is', $pXml, $tMatches)) {
+                        $pText = implode('', array_map(fn($t) => html_entity_decode($t, ENT_QUOTES | ENT_XML1, 'UTF-8'), $tMatches[1]));
+                        $paragraphs[] = trim($pText);
+                    } else {
+                        $paragraphs[] = '';
+                    }
+                }
+                $baseTitle = wp_lyrics_clean_import_title(pathinfo($fileName, PATHINFO_FILENAME));
+                $firstNonEmpty = '';
+                foreach ($paragraphs as $p) {
+                    if ($p !== '') { $firstNonEmpty = $p; break; }
+                }
+                $titleCandidate = (mb_strlen($firstNonEmpty) < 60) ? wp_lyrics_clean_import_title($firstNonEmpty) : $baseTitle;
+                $analysis = wp_lyrics_analyze_bilingual($paragraphs);
+                $extractedSongs[] = [
+                    'title' => $titleCandidate,
+                    'artist' => '',
+                    'lyrics' => $analysis['is_bilingual'] ? $analysis['lyrics_hy'] : $analysis['lyrics_raw'],
+                    'chords' => '',
+                    'source_file' => $fileName,
+                    'is_template' => false,
+                    'analysis' => $analysis,
+                ];
+            }
+        }
+        return $extractedSongs;
+    }
+
+    // 3. TXT / ChordPro Parsing
+    $content = @file_get_contents($tmpPath);
+    if ($content !== false && $content !== '') {
+        return wp_lyrics_parse_text_content($content, $fileName);
+    }
+    return [];
+}
+
+// =========================================================================
+// ACTION: parse_file_import (PPTX, DOCX, TXT, ChordPro, ZIP, Multi-file)
 // =========================================================================
 if ($action === 'parse_file_import') {
-    if (empty($_FILES['file']['tmp_name']) || !is_uploaded_file($_FILES['file']['tmp_name'])) {
+    $uploadedFiles = [];
+
+    if (!empty($_FILES['files']['name']) && is_array($_FILES['files']['name'])) {
+        $count = count($_FILES['files']['name']);
+        for ($i = 0; $i < $count; $i++) {
+            $tmp = (string)($_FILES['files']['tmp_name'][$i] ?? '');
+            $name = (string)($_FILES['files']['name'][$i] ?? '');
+            if ($tmp !== '' && is_uploaded_file($tmp)) {
+                $uploadedFiles[] = ['name' => $name, 'tmp' => $tmp];
+            }
+        }
+    } elseif (!empty($_FILES['file']['tmp_name']) && is_uploaded_file($_FILES['file']['tmp_name'])) {
+        $uploadedFiles[] = [
+            'name' => (string)($_FILES['file']['name'] ?? 'file'),
+            'tmp' => (string)$_FILES['file']['tmp_name'],
+        ];
+    }
+
+    if (empty($uploadedFiles)) {
         wp_lyrics_out(['ok' => false, 'error' => 'Ֆայլ չի ընտրվել'], 400);
     }
 
-    $fileName = (string)($_FILES['file']['name'] ?? 'file');
-    $tmpPath = (string)$_FILES['file']['tmp_name'];
-    $ext = strtolower(pathinfo($fileName, PATHINFO_EXTENSION));
-
     $extractedSongs = [];
+    foreach ($uploadedFiles as $uf) {
+        foreach (wp_lyrics_parse_single_file($uf['name'], $uf['tmp']) as $s) {
+            $extractedSongs[] = $s;
+        }
+    }
+
+    if (empty($extractedSongs)) {
+        wp_lyrics_out(['ok' => false, 'error' => 'Ֆայլերից երգերի տեքստ չգտնվեց'], 400);
+    }
 
     $norm = function(string $s): string {
         $s = mb_strtolower(trim($s));
@@ -579,164 +910,71 @@ if ($action === 'parse_file_import') {
     $stmt = $pdo->query("SELECT id, title, title_hy, title_lat, title_en, title_ru, artist, lyrics, chords FROM songs");
     $dbSongs = $stmt ? $stmt->fetchAll(PDO::FETCH_ASSOC) : [];
 
-    // 1. PPTX Parsing
-    if ($ext === 'pptx') {
-        if (!class_exists('ZipArchive')) {
-            wp_lyrics_out(['ok' => false, 'error' => 'Server lacks ZipArchive extension'], 500);
-        }
-        $zip = new ZipArchive();
-        if ($zip->open($tmpPath) === true) {
-            $slidesText = [];
-            for ($i = 1; $i <= 500; $i++) {
-                $slideXml = $zip->getFromName("ppt/slides/slide{$i}.xml");
-                if ($slideXml === false) continue;
-
-                if (preg_match_all('/<a:t(?:\s[^>]*)?>(.*?)<\/a:t>/is', $slideXml, $matches)) {
-                    $slideParts = [];
-                    foreach ($matches[1] as $t) {
-                        $decoded = html_entity_decode(trim($t), ENT_QUOTES | ENT_XML1, 'UTF-8');
-                        if ($decoded !== '') $slideParts[] = $decoded;
-                    }
-                    if (!empty($slideParts)) {
-                        $slidesText[] = implode("\n", $slideParts);
-                    }
-                }
-            }
-            $zip->close();
-
-            if (!empty($slidesText)) {
-                $baseTitle = pathinfo($fileName, PATHINFO_FILENAME);
-                $firstSlide = $slidesText[0];
-                $titleCandidate = (mb_strlen($firstSlide) < 60 && count(explode("\n", $firstSlide)) <= 2) ? $firstSlide : $baseTitle;
-
-                $fullLyrics = implode("\n\n", array_slice($slidesText, ($titleCandidate === $firstSlide ? 1 : 0)));
-                $extractedSongs[] = [
-                    'title' => $titleCandidate,
-                    'artist' => '',
-                    'lyrics' => trim($fullLyrics),
-                    'chords' => '',
-                ];
-            }
-        }
-    }
-    // 2. DOCX Parsing
-    elseif ($ext === 'docx') {
-        if (!class_exists('ZipArchive')) {
-            wp_lyrics_out(['ok' => false, 'error' => 'Server lacks ZipArchive extension'], 500);
-        }
-        $zip = new ZipArchive();
-        if ($zip->open($tmpPath) === true) {
-            $docXml = $zip->getFromName('word/document.xml');
-            $zip->close();
-            if ($docXml) {
-                if (preg_match_all('/<w:p(?:\s[^>]*)?>(.*?)<\/w:p>/is', $docXml, $pMatches)) {
-                    $paragraphs = [];
-                    foreach ($pMatches[1] as $pXml) {
-                        if (preg_match_all('/<w:t(?:\s[^>]*)?>(.*?)<\/w:t>/is', $pXml, $tMatches)) {
-                            $pText = implode('', array_map(function($t) {
-                                return html_entity_decode($t, ENT_QUOTES | ENT_XML1, 'UTF-8');
-                            }, $tMatches[1]));
-                            $paragraphs[] = trim($pText);
-                        } else {
-                            $paragraphs[] = '';
-                        }
-                    }
-                    $baseTitle = pathinfo($fileName, PATHINFO_FILENAME);
-                    $firstNonEmpty = '';
-                    foreach ($paragraphs as $p) {
-                        if ($p !== '') { $firstNonEmpty = $p; break; }
-                    }
-                    $titleCandidate = (mb_strlen($firstNonEmpty) < 60) ? $firstNonEmpty : $baseTitle;
-                    $extractedSongs[] = [
-                        'title' => $titleCandidate,
-                        'artist' => '',
-                        'lyrics' => trim(implode("\n", $paragraphs)),
-                        'chords' => '',
-                    ];
-                }
-            }
-        }
-    }
-    // 3. TXT / ChordPro Parsing
-    else {
-        $content = @file_get_contents($tmpPath);
-        if ($content) {
-            $chunks = preg_split('/\n\s*[-=]{3,}\s*\n/', $content);
-            if (count($chunks) <= 1) {
-                $chunks = preg_split('/(?=\{title\s*:)/i', $content);
-            }
-
-            foreach ($chunks as $chunk) {
-                $chunk = trim($chunk);
-                if ($chunk === '') continue;
-
-                $songTitle = '';
-                $songArtist = '';
-                $songLyrics = [];
-                $songChords = [];
-
-                $lines = explode("\n", $chunk);
-                foreach ($lines as $line) {
-                    $trimmed = trim($line);
-                    if (preg_match('/\{title\s*:\s*([^}]+)\}/i', $trimmed, $m)) {
-                        $songTitle = trim($m[1]);
-                        continue;
-                    }
-                    if (preg_match('/\{artist\s*:\s*([^}]+)\}/i', $trimmed, $m)) {
-                        $songArtist = trim($m[1]);
-                        continue;
-                    }
-                    if (preg_match('/^(\s*[A-G][#b]?(?:m|maj|min|dim|aug|sus\d?|7|9|add\d?)?(?:\/[A-G][#b]?)?\s*)+$/', $trimmed)) {
-                        $songChords[] = $line;
-                    } else {
-                        $songLyrics[] = $line;
-                    }
-                }
-
-                if ($songTitle === '') {
-                    $songTitle = pathinfo($fileName, PATHINFO_FILENAME);
-                }
-
-                $extractedSongs[] = [
-                    'title' => $songTitle,
-                    'artist' => $songArtist,
-                    'lyrics' => trim(implode("\n", $songLyrics)),
-                    'chords' => trim(implode("\n", $songChords)),
-                ];
-            }
-        }
-    }
-
-    if (empty($extractedSongs)) {
-        wp_lyrics_out(['ok' => false, 'error' => 'Ֆայլից երգերի տեքստ չգտնվեց'], 400);
+    // Pre-normalize DB titles for fast matching across 350+ files
+    $dbNormIndex = [];
+    foreach ($dbSongs as $db) {
+        $cands = array_filter(array_unique([
+            $norm($db['title'] ?? ''),
+            $norm($db['title_hy'] ?? ''),
+            $norm($db['title_lat'] ?? ''),
+            $norm($db['title_ru'] ?? ''),
+            $norm($db['title_en'] ?? ''),
+        ]));
+        $dbNormIndex[] = ['db' => $db, 'cands' => $cands];
     }
 
     $matchedResults = [];
     foreach ($extractedSongs as $es) {
         $eNorm = $norm($es['title']);
+        $eLatNorm = $norm(wp_lyrics_translit_hy_to_lat($es['title']));
         $bestMatch = null;
 
-        foreach ($dbSongs as $db) {
-            $candidates = [
-                $norm($db['title'] ?? ''),
-                $norm($db['title_hy'] ?? ''),
-                $norm($db['title_lat'] ?? ''),
-                $norm($db['title_ru'] ?? ''),
-                $norm($db['title_en'] ?? ''),
-            ];
-            foreach ($candidates as $cand) {
-                if ($cand !== '' && ($cand === $eNorm || str_contains($cand, $eNorm) || str_contains($eNorm, $cand))) {
-                    $bestMatch = $db;
-                    break 2;
+        if ($eNorm !== '' && mb_strlen($eNorm) >= 3) {
+            // Exact match pass first
+            foreach ($dbNormIndex as $entry) {
+                foreach ($entry['cands'] as $cand) {
+                    if ($cand === $eNorm || ($eLatNorm !== '' && $cand === $eLatNorm)) {
+                        $bestMatch = $entry['db'];
+                        break 2;
+                    }
+                }
+            }
+            // Substring fallback only for longer titles (>= 6 chars)
+            if (!$bestMatch && mb_strlen($eNorm) >= 6) {
+                foreach ($dbNormIndex as $entry) {
+                    foreach ($entry['cands'] as $cand) {
+                        if (mb_strlen($cand) >= 6 && (str_contains($cand, $eNorm) || str_contains($eNorm, $cand))) {
+                            $bestMatch = $entry['db'];
+                            break 2;
+                        }
+                    }
                 }
             }
         }
 
+        $analysis = $es['analysis'] ?? [];
+        $titleLang = wp_lyrics_detect_line_lang($es['title']);
+        $titleLat = ($titleLang === 'hy') ? wp_lyrics_translit_hy_to_lat($es['title']) : '';
+
         $matchedResults[] = [
+            'source_file' => $es['source_file'] ?? '',
             'extracted_title' => $es['title'],
+            'title_lat' => $titleLat,
+            'title_ru' => ($titleLang === 'ru') ? $es['title'] : '',
+            'title_en' => ($titleLang === 'en') ? $es['title'] : '',
             'extracted_artist' => $es['artist'],
             'extracted_lyrics' => $es['lyrics'],
             'extracted_chords' => $es['chords'],
+            'lyrics_hy' => $analysis['lyrics_hy'] ?? '',
+            'lyrics_other' => $analysis['lyrics_other'] ?? '',
+            'lyrics_both' => $analysis['lyrics_both'] ?? $es['lyrics'],
+            'lyrics_raw' => $analysis['lyrics_raw'] ?? $es['lyrics'],
+            'is_bilingual' => !empty($analysis['is_bilingual']),
+            'has_hy' => !empty($analysis['has_hy']),
+            'has_other' => !empty($analysis['has_other']),
+            'other_lang' => $analysis['other_lang'] ?? '',
+            'primary_lang' => $analysis['primary_lang'] ?? 'hy',
+            'is_template' => !empty($es['is_template']),
             'matched_id' => $bestMatch ? (int)$bestMatch['id'] : null,
             'matched_title' => $bestMatch ? $bestMatch['title'] : null,
             'has_existing_lyrics' => $bestMatch ? !empty(trim((string)$bestMatch['lyrics'])) : false,
@@ -746,7 +984,7 @@ if ($action === 'parse_file_import') {
 
     wp_lyrics_out([
         'ok' => true,
-        'filename' => $fileName,
+        'filename' => count($uploadedFiles) === 1 ? $uploadedFiles[0]['name'] : (count($uploadedFiles) . ' ֆայլ'),
         'count' => count($matchedResults),
         'songs' => $matchedResults,
     ]);
@@ -759,6 +997,7 @@ if ($action === 'batch_import_songs') {
     $rawInput = file_get_contents('php://input');
     $data = @json_decode($rawInput, true) ?: $_POST;
     $items = is_array($data['items'] ?? null) ? $data['items'] : [];
+    $importStatus = (($data['status'] ?? 'published') === 'draft') ? 'draft' : 'published';
 
     if (empty($items)) {
         wp_lyrics_out(['ok' => false, 'error' => 'Ներմուծման համար երգեր չեն ընտրվել'], 400);
@@ -768,13 +1007,51 @@ if ($action === 'batch_import_songs') {
     $updatedCount = 0;
     $createdCount = 0;
 
+    // Check available columns safely
+    $cols = [];
+    try {
+        $colStmt = $pdo->query("SHOW COLUMNS FROM songs");
+        if ($colStmt) {
+            foreach ($colStmt->fetchAll(PDO::FETCH_ASSOC) as $c) {
+                $cols[strtolower((string)$c['Field'])] = true;
+            }
+        }
+    } catch (\Throwable $e) {}
+
+    $hasStatusCol = !empty($cols['status']);
+    if (!$hasStatusCol && $importStatus === 'draft') {
+        try {
+            $pdo->exec("ALTER TABLE songs ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'published'");
+            $hasStatusCol = true;
+        } catch (\Throwable $e) {}
+    }
+    $hasTitleLat = !empty($cols['title_lat']);
+    $hasTitleEn = !empty($cols['title_en']);
+    $hasTitleRu = !empty($cols['title_ru']);
+
     $updateStmt = $pdo->prepare("UPDATE songs SET lyrics = ?, chords = CASE WHEN (chords IS NULL OR chords = '') AND ? != '' THEN ? ELSE chords END, updated_at = NOW() WHERE id = ?");
-    $insertStmt = $pdo->prepare("INSERT INTO songs (title, title_hy, artist, lyrics, chords, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NOW(), NOW())");
+
+    if ($hasTitleLat && $hasTitleEn && $hasTitleRu && $hasStatusCol) {
+        $insertStmt = $pdo->prepare("INSERT INTO songs (title, title_hy, title_lat, title_en, title_ru, artist, lyrics, chords, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())");
+        $insertMode = 'full_status';
+    } elseif ($hasTitleLat && $hasTitleEn && $hasTitleRu) {
+        $insertStmt = $pdo->prepare("INSERT INTO songs (title, title_hy, title_lat, title_en, title_ru, artist, lyrics, chords, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())");
+        $insertMode = 'full';
+    } else {
+        $insertStmt = $pdo->prepare("INSERT INTO songs (title, title_hy, artist, lyrics, chords, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NOW(), NOW())");
+        $insertMode = 'basic';
+    }
 
     foreach ($items as $item) {
         $act = $item['action'] ?? 'create';
         $songId = (int)($item['matched_id'] ?? 0);
         $title = trim((string)($item['extracted_title'] ?? ''));
+        $titleLat = trim((string)($item['title_lat'] ?? ''));
+        if ($titleLat === '' && $title !== '' && wp_lyrics_detect_line_lang($title) === 'hy') {
+            $titleLat = wp_lyrics_translit_hy_to_lat($title);
+        }
+        $titleEn = trim((string)($item['title_en'] ?? ''));
+        $titleRu = trim((string)($item['title_ru'] ?? ''));
         $artist = trim((string)($item['extracted_artist'] ?? ''));
         $lyrics = trim((string)($item['extracted_lyrics'] ?? ''));
         $chords = trim((string)($item['extracted_chords'] ?? ''));
@@ -783,7 +1060,13 @@ if ($action === 'batch_import_songs') {
             $updateStmt->execute([$lyrics, $chords, $chords, $songId]);
             $updatedCount++;
         } elseif ($act === 'create' && $title !== '') {
-            $insertStmt->execute([$title, $title, $artist, $lyrics, $chords]);
+            if ($insertMode === 'full_status') {
+                $insertStmt->execute([$title, $title, $titleLat, $titleEn, $titleRu, $artist, $lyrics, $chords, $importStatus]);
+            } elseif ($insertMode === 'full') {
+                $insertStmt->execute([$title, $title, $titleLat, $titleEn, $titleRu, $artist, $lyrics, $chords]);
+            } else {
+                $insertStmt->execute([$title, $title, $artist, $lyrics, $chords]);
+            }
             $createdCount++;
         }
     }
@@ -793,6 +1076,7 @@ if ($action === 'batch_import_songs') {
         'updated_count' => $updatedCount,
         'created_count' => $createdCount,
         'total' => $updatedCount + $createdCount,
+        'status' => $importStatus,
     ]);
 }
 

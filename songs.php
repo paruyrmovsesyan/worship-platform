@@ -773,50 +773,111 @@ button.section-tab.nav-item.active svg { stroke:#fff; }
 
   <!-- 2. BATCH FILE IMPORT MODAL (Option 4) -->
   <div id="batchFileImportPane" class="editor-modal">
-    <div class="editor-drawer" style="width:820px;">
+    <div class="editor-drawer" style="width:980px; max-width:96vw;">
       <div class="editor-header">
         <div>
           <h3 style="margin:0; display:flex; align-items:center; gap:8px;">
-            <span>📥 <?= __('Երգերի Իմպորտ Ֆայլերից') ?></span>
+            <span>📥 <?= __('Երգերի Իմպորտ Ֆայլերից և Թղթապանակից') ?></span>
           </h3>
-          <p style="margin:4px 0 0; color:var(--muted); font-size:12px;"><?= __('Ներբեռնեք PowerPoint (.pptx), Word (.docx), TXT կամ ChordPro ֆայլեր։') ?></p>
+          <p style="margin:4px 0 0; color:var(--muted); font-size:12px;"><?= __('Ընտրեք ամբողջ թղթապանակ (օր. WOL-lyrics), բազմակի .txt/.pptx/.docx/.chordpro ֆայլեր կամ .zip արխիվ։') ?></p>
         </div>
-        <button type="button" class="btn" id="bfiCloseBtn"><?= __('Փակել') ?></button>
+        <button type="button" class="btn" id="bfiCloseBtn">✕ <?= __('Փակել') ?></button>
       </div>
 
-      <div class="editor-body" style="gap:20px;">
-        <div id="bfiDropzone" style="border:2px dashed var(--line); border-radius:14px; padding:36px 20px; text-align:center; cursor:pointer; background:rgba(67,24,255,0.02); transition:all .2s;">
-          <input type="file" id="bfiFileInput" accept=".pptx,.docx,.txt,.chordpro,.cho,.crd,.json" style="display:none;">
-          <div style="font-size:40px; margin-bottom:10px;">📄</div>
-          <h4 style="margin:0 0 6px; font-size:16px; font-weight:700; color:var(--text);"><?= __('Քաշեք և գցեք ֆայլը այստեղ կամ սեղմեք ընտրելու համար') ?></h4>
-          <p style="margin:0; font-size:12px; color:var(--muted);"><?= __('Աջակցվող ձևաչափեր՝ .pptx (PowerPoint սլայդներ), .docx (Word), .txt (Տեքստային), .chordpro') ?></p>
+      <div class="editor-body" style="gap:16px;">
+        <div id="bfiDropzone" style="border:2px dashed var(--line); border-radius:14px; padding:24px 20px; text-align:center; cursor:pointer; background:rgba(67,24,255,0.02); transition:all .2s;">
+          <input type="file" id="bfiFileInput" accept=".pptx,.docx,.txt,.chordpro,.cho,.crd,.json,.zip" multiple style="display:none;">
+          <input type="file" id="bfiFolderInput" webkitdirectory directory multiple style="display:none;">
+          <div style="font-size:34px; margin-bottom:8px;">📂</div>
+          <h4 style="margin:0 0 6px; font-size:15px; font-weight:700; color:var(--text);"><?= __('Քաշեք և գցեք ֆայլերը այստեղ կամ ընտրեք ստորև') ?></h4>
+          <p style="margin:0 0 14px; font-size:12px; color:var(--muted);"><?= __('Աջակցվում է ProPresenter .txt (երկլեզու), .zip, .pptx, .docx, .chordpro — միանգամից հարյուրավոր ֆայլեր') ?></p>
+          <div style="display:flex; justify-content:center; gap:10px; flex-wrap:wrap;">
+            <button type="button" id="bfiPickFolderBtn" class="btn btn-primary" style="padding:9px 18px; font-size:13px; font-weight:700;">
+              📁 <?= __('Ընտրել թղթապանակ (Folder)') ?>
+            </button>
+            <button type="button" id="bfiPickFilesBtn" class="btn" style="padding:9px 18px; font-size:13px; font-weight:700; background:var(--surface); border:1px solid var(--line); color:var(--text);">
+              📄 <?= __('Ընտրել ֆայլեր / ZIP') ?>
+            </button>
+          </div>
         </div>
 
-        <div id="bfiParsingSpinner" style="text-align:center; padding:20px;" hidden>
-          <div style="display:inline-block; font-size:14px; font-weight:700; color:var(--primary);">
-            ⏳ <?= __('Ֆայլը մշակվում և վերլուծվում է...') ?>
+        <div id="bfiParsingSpinner" style="text-align:center; padding:18px; background:var(--surface); border:1px solid var(--line); border-radius:12px;" hidden>
+          <div id="bfiParsingText" style="display:inline-block; font-size:14px; font-weight:700; color:var(--primary);">
+            ⏳ <?= __('Ֆայլերը մշակվում և վերլուծվում են...') ?>
           </div>
         </div>
 
         <div id="bfiResultsWrap" hidden>
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
-            <div style="font-weight:700; font-size:14px; color:var(--text);">
-              <?= __('Հայտնաբերված երգեր') ?>: <span id="bfiCount">0</span>
+          <!-- Global language & import status bar -->
+          <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; padding:12px; background:var(--surface); border:1px solid var(--line); border-radius:12px; margin-bottom:12px;">
+            <div>
+              <label for="bfiGlobalLangMode" style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px; text-transform:uppercase;"><?= __('🌐 Երկլեզու երգերի լեզուն (բոլորի համար)') ?></label>
+              <select id="bfiGlobalLangMode" style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid var(--line); font-size:12px; font-weight:700; background:var(--bg); color:var(--text);">
+                <option value="hy">🇦🇲 Միայն հայերեն տողերը</option>
+                <option value="other">🌐 Միայն անգլերեն / ռուսերեն</option>
+                <option value="both">🇦🇲+🌐 Երկու լեզուն էլ (բաժանված)</option>
+                <option value="raw">📄 Ամբողջ տեքստը ինչպես կա</option>
+              </select>
             </div>
-            <div style="display:flex; gap:8px;">
-              <button type="button" id="bfiSelectAllBtn" class="btn compact-btn" style="background:white; border:1px solid var(--line); font-size:11px;"><?= __('Ընտրել բոլորը') ?></button>
-              <button type="button" id="bfiDeselectAllBtn" class="btn compact-btn" style="background:white; border:1px solid var(--line); font-size:11px;"><?= __('Հանել ընտրությունը') ?></button>
+            <div>
+              <label for="bfiImportStatusSelect" style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px; text-transform:uppercase;"><?= __('📌 Նոր երգերի կարգավիճակը') ?></label>
+              <select id="bfiImportStatusSelect" style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid var(--line); font-size:12px; font-weight:700; background:var(--bg); color:var(--text);">
+                <option value="draft">📝 Պահպանել որպես սևագիր (Draft)</option>
+                <option value="published">🚀 Հրապարակել միանգամից</option>
+              </select>
+            </div>
+            <div>
+              <label for="bfiSearchInput" style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px; text-transform:uppercase;"><?= __('🔍 Որոնել ցանկում') ?></label>
+              <input type="text" id="bfiSearchInput" placeholder="<?= __('Վերնագիր կամ ֆայլի անուն...') ?>" style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid var(--line); font-size:12px; background:var(--bg); color:var(--text); box-sizing:border-box;">
             </div>
           </div>
 
-          <div style="max-height:360px; overflow-y:auto; border:1px solid var(--line); border-radius:10px; background:var(--surface);">
+          <!-- Filter pills & selection actions -->
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:12px;">
+              <span style="font-weight:700; color:var(--text);"><?= __('Գտնված') ?>: <span id="bfiCount">0</span></span>
+              <span style="color:var(--muted);">|</span>
+              <span style="font-weight:700; color:var(--primary);"><?= __('Ընտրված') ?>: <span id="bfiSelectedCount">0</span></span>
+              <select id="bfiFilterSelect" style="padding:4px 8px; border-radius:8px; border:1px solid var(--line); font-size:11px; font-weight:700; background:var(--surface); color:var(--text); margin-left:4px;">
+                <option value="all">Բոլորը</option>
+                <option value="new">➕ Միայն նորերը</option>
+                <option value="update_empty">🟡 Կա բազայում, առանց բառերի</option>
+                <option value="update_has">⚪ Կա բազայում, արդեն բառեր ունի</option>
+                <option value="bilingual">🌐 Միայն երկլեզուները</option>
+              </select>
+            </div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              <button type="button" id="bfiSelectSmartBtn" class="btn compact-btn" style="background:rgba(67,24,255,0.08); border:1px solid rgba(67,24,255,0.25); color:var(--primary); font-size:11px; font-weight:700;"><?= __('✨ Նորեր + դատարկներ') ?></button>
+              <button type="button" id="bfiSelectAllBtn" class="btn compact-btn" style="background:var(--surface); border:1px solid var(--line); font-size:11px;"><?= __('Ընտրել բոլորը') ?></button>
+              <button type="button" id="bfiDeselectAllBtn" class="btn compact-btn" style="background:var(--surface); border:1px solid var(--line); font-size:11px;"><?= __('Հանել բոլորը') ?></button>
+            </div>
+          </div>
+
+          <!-- Inline preview / edit drawer -->
+          <div id="bfiPreviewBox" hidden style="margin-bottom:12px; padding:14px; background:var(--surface); border:1px solid var(--primary); border-radius:12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px;">
+              <strong style="font-size:13px; color:var(--text);">👁 <?= __('Նախադիտում և խմբագրում') ?></strong>
+              <button type="button" id="bfiPreviewCloseBtn" class="btn compact-btn" style="font-size:11px;">✕ <?= __('Փակել') ?></button>
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+              <input type="text" id="bfiPreviewTitle" placeholder="Վերնագիր" style="padding:8px 10px; border-radius:8px; border:1px solid var(--line); font-size:13px; font-weight:700; background:var(--bg); color:var(--text);">
+              <input type="text" id="bfiPreviewTitleLat" placeholder="Լատինատառ (title_lat)" style="padding:8px 10px; border-radius:8px; border:1px solid var(--line); font-size:13px; background:var(--bg); color:var(--text);">
+            </div>
+            <textarea id="bfiPreviewLyrics" rows="8" style="width:100%; padding:10px; border-radius:8px; border:1px solid var(--line); font-size:13px; line-height:1.5; font-family:inherit; background:var(--bg); color:var(--text); box-sizing:border-box;"></textarea>
+            <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:8px;">
+              <button type="button" id="bfiPreviewSaveBtn" class="btn btn-primary compact-btn" style="font-size:12px; font-weight:700;">💾 <?= __('Կիրառել այս երգի համար') ?></button>
+            </div>
+          </div>
+
+          <div style="max-height:380px; overflow-y:auto; border:1px solid var(--line); border-radius:10px; background:var(--surface);">
             <table style="width:100%; border-collapse:collapse; font-size:13px;">
               <thead>
-                <tr style="border-bottom:1px solid var(--line); background:rgba(0,0,0,0.02); text-align:left;">
-                  <th style="padding:10px 14px; width:36px;"></th>
-                  <th style="padding:10px 14px;"><?= __('Վերնագիր') ?></th>
-                  <th style="padding:10px 14px;"><?= __('Կարգավիճակ') ?></th>
-                  <th style="padding:10px 14px; text-align:right;"><?= __('Բառեր') ?></th>
+                <tr style="border-bottom:1px solid var(--line); background:rgba(0,0,0,0.02); text-align:left; position:sticky; top:0; z-index:2; background:var(--surface);">
+                  <th style="padding:10px 12px; width:34px;"></th>
+                  <th style="padding:10px 12px;"><?= __('Վերնագիր') ?></th>
+                  <th style="padding:10px 12px;"><?= __('Կարգավիճակ') ?></th>
+                  <th style="padding:10px 12px; width:175px;"><?= __('Լեզու') ?></th>
+                  <th style="padding:10px 12px; text-align:right; width:110px;"><?= __('Գործողություն') ?></th>
                 </tr>
               </thead>
               <tbody id="bfiTableBody"></tbody>
@@ -825,9 +886,9 @@ button.section-tab.nav-item.active svg { stroke:#fff; }
         </div>
       </div>
 
-      <div class="editor-footer" style="justify-content:space-between;">
-        <span id="bfiStatusMsg" style="font-size:13px; font-weight:600; color:var(--muted); align-self:center;"></span>
-        <button type="button" id="bfiImportBtn" class="btn btn-primary" style="padding:12px 28px; font-weight:700;" disabled>
+      <div class="editor-footer" style="justify-content:space-between; gap:10px; flex-wrap:wrap;">
+        <span id="bfiStatusMsg" style="font-size:12px; font-weight:600; color:var(--muted); align-self:center;"></span>
+        <button type="button" id="bfiImportBtn" class="btn btn-primary" style="padding:12px 24px; font-weight:700;" disabled>
           📥 <?= __('Ներմուծել ընտրվածները') ?>
         </button>
       </div>
@@ -3254,13 +3315,53 @@ const bfiFileInput = $('bfiFileInput');
 const bfiParsingSpinner = $('bfiParsingSpinner');
 const bfiResultsWrap = $('bfiResultsWrap');
 const bfiCount = $('bfiCount');
+const bfiSelectedCount = $('bfiSelectedCount');
+const bfiFolderInput = $('bfiFolderInput');
+const bfiPickFolderBtn = $('bfiPickFolderBtn');
+const bfiPickFilesBtn = $('bfiPickFilesBtn');
+const bfiParsingText = $('bfiParsingText');
+const bfiGlobalLangMode = $('bfiGlobalLangMode');
+const bfiImportStatusSelect = $('bfiImportStatusSelect');
+const bfiSearchInput = $('bfiSearchInput');
+const bfiFilterSelect = $('bfiFilterSelect');
+const bfiSelectSmartBtn = $('bfiSelectSmartBtn');
 const bfiSelectAllBtn = $('bfiSelectAllBtn');
 const bfiDeselectAllBtn = $('bfiDeselectAllBtn');
 const bfiTableBody = $('bfiTableBody');
 const bfiStatusMsg = $('bfiStatusMsg');
 const bfiImportBtn = $('bfiImportBtn');
+const bfiPreviewBox = $('bfiPreviewBox');
+const bfiPreviewCloseBtn = $('bfiPreviewCloseBtn');
+const bfiPreviewTitle = $('bfiPreviewTitle');
+const bfiPreviewTitleLat = $('bfiPreviewTitleLat');
+const bfiPreviewLyrics = $('bfiPreviewLyrics');
+const bfiPreviewSaveBtn = $('bfiPreviewSaveBtn');
 
 let bfiParsedSongs = [];
+let bfiPreviewIdx = -1;
+
+function bfiResolveLyrics(song) {
+  if (song.custom_lyrics !== undefined && song.custom_lyrics !== null) {
+    return song.custom_lyrics;
+  }
+  const mode = song.lang_mode || bfiGlobalLangMode?.value || 'hy';
+  if (!song.is_bilingual) {
+    return song.lyrics_raw || song.extracted_lyrics || '';
+  }
+  if (mode === 'hy') return song.lyrics_hy || song.lyrics_raw || '';
+  if (mode === 'other') return song.lyrics_other || song.lyrics_raw || '';
+  if (mode === 'both') return song.lyrics_both || song.lyrics_raw || '';
+  return song.lyrics_raw || song.extracted_lyrics || '';
+}
+
+function bfiUpdateSelectedCounter() {
+  const totalSelected = bfiParsedSongs.filter(s => s._selected).length;
+  if (bfiSelectedCount) bfiSelectedCount.textContent = String(totalSelected);
+  if (bfiImportBtn) {
+    bfiImportBtn.disabled = totalSelected === 0;
+    bfiImportBtn.innerHTML = `📥 Ներմուծել ընտրվածները (${totalSelected})`;
+  }
+}
 
 batchFileImportBtn?.addEventListener('click', () => {
   batchFileImportPane.classList.add('is-active');
@@ -3276,7 +3377,18 @@ batchFileImportPane?.addEventListener('click', (e) => {
   }
 });
 
-bfiDropzone?.addEventListener('click', () => {
+bfiPickFolderBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  bfiFolderInput?.click();
+});
+
+bfiPickFilesBtn?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  bfiFileInput?.click();
+});
+
+bfiDropzone?.addEventListener('click', (e) => {
+  if (e.target.closest('button')) return;
   bfiFileInput?.click();
 });
 
@@ -3295,42 +3407,92 @@ bfiDropzone?.addEventListener('drop', (e) => {
   e.preventDefault();
   bfiDropzone.style.borderColor = 'var(--line)';
   bfiDropzone.style.background = 'rgba(67,24,255,0.02)';
-  const file = e.dataTransfer?.files?.[0];
-  if (file) handleBfiUpload(file);
+  const files = Array.from(e.dataTransfer?.files || []);
+  if (files.length) handleBfiUploadFiles(files);
 });
 
 bfiFileInput?.addEventListener('change', () => {
-  const file = bfiFileInput.files?.[0];
-  if (file) handleBfiUpload(file);
+  const files = Array.from(bfiFileInput.files || []);
+  if (files.length) handleBfiUploadFiles(files);
 });
 
-async function handleBfiUpload(file) {
+bfiFolderInput?.addEventListener('change', () => {
+  const files = Array.from(bfiFolderInput.files || []);
+  if (files.length) handleBfiUploadFiles(files);
+});
+
+async function handleBfiUploadFiles(rawFiles) {
+  const allowedExts = new Set(['txt', 'zip', 'pptx', 'docx', 'chordpro', 'cho', 'crd', 'json']);
+  const files = rawFiles.filter(f => {
+    const name = f.name || '';
+    if (!name || name.startsWith('.')) return false;
+    const ext = name.split('.').pop()?.toLowerCase() || '';
+    return allowedExts.has(ext);
+  });
+
+  if (!files.length) {
+    showNotice('Աջակցվող ֆայլեր (.txt, .zip, .pptx, .docx) չգտնվեցին', 'error');
+    return;
+  }
+
   bfiParsingSpinner.hidden = false;
   bfiResultsWrap.hidden = true;
+  if (bfiPreviewBox) bfiPreviewBox.hidden = true;
   bfiStatusMsg.textContent = '';
   bfiImportBtn.disabled = true;
 
-  const formData = new FormData();
-  formData.append('file', file);
+  const CHUNK_SIZE = 15; // Safe under PHP max_file_uploads=20
+  const allSongs = [];
+  let processed = 0;
 
   try {
-    const res = await fetch('api_lyrics_assistant.php?action=parse_file_import', {
-      method: 'POST',
-      body: formData
-    });
-    const json = await res.json();
-    if (!res.ok || !json.ok) {
-      throw new Error(json.error || 'Ֆայլի վերլուծման սխալ');
+    for (let i = 0; i < files.length; i += CHUNK_SIZE) {
+      const chunk = files.slice(i, i + CHUNK_SIZE);
+      if (bfiParsingText) {
+        bfiParsingText.textContent = `⏳ Մշակվում է ${Math.min(i + chunk.length, files.length)} / ${files.length} ֆայլ...`;
+      }
+
+      const formData = new FormData();
+      chunk.forEach(f => formData.append('files[]', f, f.name));
+
+      const res = await fetch('api_lyrics_assistant.php?action=parse_file_import', {
+        method: 'POST',
+        body: formData
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        if (files.length === 1) {
+          throw new Error(json.error || 'Ֆայլի վերլուծման սխալ');
+        }
+        continue;
+      }
+
+      const defaultLang = bfiGlobalLangMode?.value || 'hy';
+      (json.songs || []).forEach(s => {
+        const shouldAutoSelect = !s.is_template && (s.action === 'create' || !s.has_existing_lyrics);
+        allSongs.push({
+          ...s,
+          lang_mode: defaultLang,
+          custom_lyrics: null,
+          _selected: shouldAutoSelect,
+        });
+      });
+      processed += chunk.length;
     }
 
-    bfiParsedSongs = json.songs || [];
+    bfiParsedSongs = allSongs;
     bfiCount.textContent = String(bfiParsedSongs.length);
     renderBfiTable();
+    bfiUpdateSelectedCounter();
     bfiResultsWrap.hidden = false;
-    bfiImportBtn.disabled = bfiParsedSongs.length === 0;
-    bfiStatusMsg.textContent = `Ֆայլը մշակված է: ${json.filename}`;
+
+    const newCnt = bfiParsedSongs.filter(s => s.action === 'create' && !s.is_template).length;
+    const emptyCnt = bfiParsedSongs.filter(s => s.action === 'update' && !s.has_existing_lyrics).length;
+    const existCnt = bfiParsedSongs.filter(s => s.action === 'update' && s.has_existing_lyrics).length;
+    const biCnt = bfiParsedSongs.filter(s => s.is_bilingual).length;
+    bfiStatusMsg.textContent = `Մշակվեց ${processed} ֆայլ → ${newCnt} նոր, ${emptyCnt} դատարկ թարմացում, ${existCnt} արդեն բառեր ունի (${biCnt} երկլեզու)`;
   } catch (err) {
-    showNotice(err.message || 'Չհաջողվեց վերլուծել ֆայլը', 'error');
+    showNotice(err.message || 'Չհաջողվեց վերլուծել ֆայլերը', 'error');
   } finally {
     bfiParsingSpinner.hidden = true;
   }
@@ -3338,79 +3500,229 @@ async function handleBfiUpload(file) {
 
 function renderBfiTable() {
   bfiTableBody.innerHTML = '';
+  const query = (bfiSearchInput?.value || '').trim().toLowerCase();
+  const filter = bfiFilterSelect?.value || 'all';
+
   bfiParsedSongs.forEach((song, idx) => {
+    if (query) {
+      const hay = `${song.extracted_title || ''} ${song.source_file || ''} ${song.matched_title || ''}`.toLowerCase();
+      if (!hay.includes(query)) return;
+    }
+    if (filter === 'new' && song.action !== 'create') return;
+    if (filter === 'update_empty' && !(song.action === 'update' && !song.has_existing_lyrics)) return;
+    if (filter === 'update_has' && !(song.action === 'update' && song.has_existing_lyrics)) return;
+    if (filter === 'bilingual' && !song.is_bilingual) return;
+
     const tr = document.createElement('tr');
     tr.style.borderBottom = '1px solid var(--line)';
+    if (song.is_template) tr.style.opacity = '0.55';
 
     const isUpdate = song.action === 'update';
-    const statusPill = isUpdate
-      ? `<span class="badge" style="background:#e8f5e9; color:#2e7d32; font-weight:700;">🔄 Թարմացնել («${escapeHtml(song.matched_title || '')}»)</span>`
-      : `<span class="badge" style="background:#e3f2fd; color:#1565c0; font-weight:700;">➕ Նոր երգ</span>`;
+    let statusPill = '';
+    if (song.is_template) {
+      statusPill = `<span class="badge" style="background:#f5f5f5; color:#757575; font-weight:700;">📄 Շաբլոն (Template)</span>`;
+    } else if (isUpdate && song.has_existing_lyrics) {
+      statusPill = `<span class="badge" style="background:#fff3e0; color:#e65100; font-weight:700;">⚪ Կա բազայում, բառեր ունի («${escapeHtml(song.matched_title || '')}»)</span>`;
+    } else if (isUpdate) {
+      statusPill = `<span class="badge" style="background:#e8f5e9; color:#2e7d32; font-weight:700;">🟡 Լրացնել բառերը («${escapeHtml(song.matched_title || '')}»)</span>`;
+    } else {
+      statusPill = `<span class="badge" style="background:#e3f2fd; color:#1565c0; font-weight:700;">➕ Նոր երգ</span>`;
+    }
 
-    const lyricsLines = (song.extracted_lyrics || '').split('\n').filter(Boolean).length;
+    const activeLyrics = bfiResolveLyrics(song);
+    const lyricsLines = activeLyrics.split('\n').filter(Boolean).length;
+    const otherTag = song.other_lang === 'ru' ? '🇷🇺 Ռուսերեն' : '🇬🇧 Անգլերեն';
+
+    let langCell = '';
+    if (song.is_bilingual) {
+      const curMode = song.lang_mode || 'hy';
+      langCell = `
+        <select class="bfi-row-lang" data-idx="${idx}" style="width:100%; padding:5px 7px; border-radius:7px; border:1px solid var(--line); font-size:11px; font-weight:700; background:var(--bg); color:var(--text);">
+          <option value="hy" ${curMode === 'hy' ? 'selected' : ''}>🇦🇲 Միայն հայերեն</option>
+          <option value="other" ${curMode === 'other' ? 'selected' : ''}>${otherTag}</option>
+          <option value="both" ${curMode === 'both' ? 'selected' : ''}>🇦🇲+🌐 Երկուսը (բաժ.)</option>
+          <option value="raw" ${curMode === 'raw' ? 'selected' : ''}>📄 Ինչպես կա</option>
+        </select>
+      `;
+    } else {
+      const singleLabel = song.primary_lang === 'ru' ? '🇷🇺 Ռուսերեն' : (song.primary_lang === 'en' ? '🇬🇧 Անգլերեն' : '🇦🇲 Հայերեն');
+      langCell = `<span style="font-size:11px; color:var(--muted); font-weight:600;">${singleLabel}</span>`;
+    }
 
     tr.innerHTML = `
-      <td style="padding:10px 14px; text-align:center;">
-        <input type="checkbox" class="bfi-row-checkbox" data-idx="${idx}" checked>
+      <td style="padding:9px 12px; text-align:center;">
+        <input type="checkbox" class="bfi-row-checkbox" data-idx="${idx}" ${song._selected ? 'checked' : ''}>
       </td>
-      <td style="padding:10px 14px; font-weight:700; color:var(--text);">
+      <td style="padding:9px 12px; font-weight:700; color:var(--text);">
         <div>${escapeHtml(song.extracted_title || 'Անանուն')}</div>
-        <div style="font-size:11px; color:var(--muted); font-weight:500;">${escapeHtml(song.extracted_artist || '—')}</div>
+        <div style="font-size:11px; color:var(--muted); font-weight:500;">${escapeHtml(song.title_lat || song.source_file || '—')} · ${lyricsLines} տող${song.custom_lyrics !== null ? ' · ✏️ խմբագրված' : ''}</div>
       </td>
-      <td style="padding:10px 14px;">
+      <td style="padding:9px 12px;">
         ${statusPill}
       </td>
-      <td style="padding:10px 14px; text-align:right; font-size:12px; color:var(--muted);">
-        ${lyricsLines} տող
+      <td style="padding:9px 12px;">
+        ${langCell}
+      </td>
+      <td style="padding:9px 12px; text-align:right;">
+        <button type="button" class="btn compact-btn bfi-preview-btn" data-idx="${idx}" style="font-size:11px; padding:5px 9px; background:var(--bg); border:1px solid var(--line);">👁 Դիտել</button>
       </td>
     `;
     bfiTableBody.appendChild(tr);
   });
 }
 
+bfiTableBody?.addEventListener('change', (e) => {
+  const cb = e.target.closest('.bfi-row-checkbox');
+  if (cb) {
+    const idx = Number(cb.dataset.idx);
+    if (bfiParsedSongs[idx]) {
+      bfiParsedSongs[idx]._selected = cb.checked;
+      bfiUpdateSelectedCounter();
+    }
+    return;
+  }
+  const sel = e.target.closest('.bfi-row-lang');
+  if (sel) {
+    const idx = Number(sel.dataset.idx);
+    if (bfiParsedSongs[idx]) {
+      bfiParsedSongs[idx].lang_mode = sel.value;
+      bfiParsedSongs[idx].custom_lyrics = null;
+      if (bfiPreviewIdx === idx && !bfiPreviewBox.hidden) {
+        bfiPreviewLyrics.value = bfiResolveLyrics(bfiParsedSongs[idx]);
+      }
+      renderBfiTable();
+    }
+  }
+});
+
+bfiTableBody?.addEventListener('click', (e) => {
+  const btn = e.target.closest('.bfi-preview-btn');
+  if (!btn) return;
+  const idx = Number(btn.dataset.idx);
+  const song = bfiParsedSongs[idx];
+  if (!song) return;
+  bfiPreviewIdx = idx;
+  bfiPreviewTitle.value = song.extracted_title || '';
+  bfiPreviewTitleLat.value = song.title_lat || '';
+  bfiPreviewLyrics.value = bfiResolveLyrics(song);
+  bfiPreviewBox.hidden = false;
+  bfiPreviewBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+});
+
+bfiPreviewCloseBtn?.addEventListener('click', () => {
+  bfiPreviewBox.hidden = true;
+  bfiPreviewIdx = -1;
+});
+
+bfiPreviewSaveBtn?.addEventListener('click', () => {
+  if (bfiPreviewIdx < 0 || !bfiParsedSongs[bfiPreviewIdx]) return;
+  const song = bfiParsedSongs[bfiPreviewIdx];
+  song.extracted_title = bfiPreviewTitle.value.trim() || song.extracted_title;
+  song.title_lat = bfiPreviewTitleLat.value.trim();
+  song.custom_lyrics = bfiPreviewLyrics.value;
+  bfiPreviewBox.hidden = true;
+  renderBfiTable();
+  showNotice('Երգի փոփոխությունը պահպանվեց իմպորտի ցանկում', 'success');
+});
+
+bfiGlobalLangMode?.addEventListener('change', () => {
+  const mode = bfiGlobalLangMode.value;
+  bfiParsedSongs.forEach(s => {
+    if (s.is_bilingual) {
+      s.lang_mode = mode;
+      s.custom_lyrics = null;
+    }
+  });
+  if (bfiPreviewIdx >= 0 && bfiParsedSongs[bfiPreviewIdx] && !bfiPreviewBox.hidden) {
+    bfiPreviewLyrics.value = bfiResolveLyrics(bfiParsedSongs[bfiPreviewIdx]);
+  }
+  renderBfiTable();
+});
+
+bfiSearchInput?.addEventListener('input', renderBfiTable);
+bfiFilterSelect?.addEventListener('change', renderBfiTable);
+
+bfiSelectSmartBtn?.addEventListener('click', () => {
+  bfiParsedSongs.forEach(s => {
+    s._selected = !s.is_template && (s.action === 'create' || !s.has_existing_lyrics);
+  });
+  renderBfiTable();
+  bfiUpdateSelectedCounter();
+});
+
 bfiSelectAllBtn?.addEventListener('click', () => {
-  document.querySelectorAll('.bfi-row-checkbox').forEach(cb => cb.checked = true);
+  bfiParsedSongs.forEach(s => { if (!s.is_template) s._selected = true; });
+  renderBfiTable();
+  bfiUpdateSelectedCounter();
 });
 
 bfiDeselectAllBtn?.addEventListener('click', () => {
-  document.querySelectorAll('.bfi-row-checkbox').forEach(cb => cb.checked = false);
+  bfiParsedSongs.forEach(s => { s._selected = false; });
+  renderBfiTable();
+  bfiUpdateSelectedCounter();
 });
 
 bfiImportBtn?.addEventListener('click', async () => {
-  const checkboxes = Array.from(document.querySelectorAll('.bfi-row-checkbox:checked'));
-  if (!checkboxes.length) {
+  const selectedItems = bfiParsedSongs
+    .filter(s => s._selected)
+    .map(s => ({
+      action: s.action,
+      matched_id: s.matched_id,
+      extracted_title: s.extracted_title,
+      title_lat: s.title_lat || '',
+      title_en: s.title_en || '',
+      title_ru: s.title_ru || '',
+      extracted_artist: s.extracted_artist || '',
+      extracted_lyrics: bfiResolveLyrics(s),
+      extracted_chords: s.extracted_chords || '',
+    }));
+
+  if (!selectedItems.length) {
     showNotice('Ընտրեք գոնե մեկ երգ իմպորտի համար', 'error');
     return;
   }
 
-  const selectedItems = checkboxes.map(cb => bfiParsedSongs[Number(cb.dataset.idx)]).filter(Boolean);
-
+  const importStatus = bfiImportStatusSelect?.value || 'draft';
   const origText = bfiImportBtn.innerHTML;
-  bfiImportBtn.innerHTML = '⏳ Ներմուծվում է...';
   bfiImportBtn.disabled = true;
 
+  const BATCH_SIZE = 40;
+  let totalUpdated = 0;
+  let totalCreated = 0;
+
   try {
-    const res = await fetch('api_lyrics_assistant.php?action=batch_import_songs', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ items: selectedItems })
-    });
-    const json = await res.json();
-    if (!res.ok || !json.ok) {
-      throw new Error(json.error || 'Ներմուծման սխալ');
+    for (let i = 0; i < selectedItems.length; i += BATCH_SIZE) {
+      const batch = selectedItems.slice(i, i + BATCH_SIZE);
+      bfiImportBtn.innerHTML = `⏳ Ներմուծվում է ${Math.min(i + batch.length, selectedItems.length)} / ${selectedItems.length}...`;
+
+      const res = await fetch('api_lyrics_assistant.php?action=batch_import_songs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ items: batch, status: importStatus })
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        throw new Error(json.error || 'Ներմուծման սխալ');
+      }
+      totalUpdated += Number(json.updated_count || 0);
+      totalCreated += Number(json.created_count || 0);
     }
 
-    showNotice(`Հաջողությամբ ներմուծվեց ${json.total} երգ (${json.updated_count} թարմացված, ${json.created_count} նոր) ✅`, 'success');
+    const total = totalUpdated + totalCreated;
+    const statusLabel = importStatus === 'draft' ? ' (որպես սևագիր)' : ' (հրապարակված)';
+    showNotice(`Հաջողությամբ ներմուծվեց ${total} երգ (${totalCreated} նոր, ${totalUpdated} թարմացված)${statusLabel} ✅`, 'success');
     batchFileImportPane.classList.remove('is-active');
     bfiParsedSongs = [];
     if (bfiFileInput) bfiFileInput.value = '';
+    if (bfiFolderInput) bfiFolderInput.value = '';
+    if (bfiPreviewBox) bfiPreviewBox.hidden = true;
 
     await fetchSongs();
   } catch (err) {
     showNotice(err.message || 'Սխալ ներմուծման ժամանակ', 'error');
   } finally {
     bfiImportBtn.innerHTML = origText;
-    bfiImportBtn.disabled = false;
+    bfiUpdateSelectedCounter();
   }
 });
 
