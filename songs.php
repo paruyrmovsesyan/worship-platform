@@ -803,8 +803,8 @@ button.section-tab.nav-item.active svg { stroke:#fff; }
             <div>
               <label for="bfiImportStatusSelect" style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px; text-transform:uppercase;"><?= __('📌 Նոր երգերի կարգավիճակը') ?></label>
               <select id="bfiImportStatusSelect" style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid var(--line); font-size:12px; font-weight:700; background:var(--bg); color:var(--text);">
-                <option value="draft">📝 Պահպանել որպես սևագիր (Draft)</option>
-                <option value="published">🚀 Հրապարակել միանգամից</option>
+                <option value="draft">📝 Նոր երգերը՝ սևագիր (Draft)</option>
+                <option value="published">🚀 Նոր երգերը՝ հրապարակել միանգամից</option>
               </select>
             </div>
             <div>
@@ -3366,12 +3366,37 @@ function bfiSaveLyricsForMode(song, text, modeOverride = null) {
   song._edited = true;
 }
 
+function bfiMatchesCurrentFilter(song) {
+  const query = (bfiSearchInput?.value || '').trim().toLowerCase();
+  const filter = bfiFilterSelect?.value || 'all';
+  if (query) {
+    const hay = `${song.extracted_title || ''} ${song.source_file || ''} ${song.matched_title || ''}`.toLowerCase();
+    if (!hay.includes(query)) return false;
+  }
+  if (filter === 'new' && song.action !== 'create') return false;
+  if (filter === 'update_empty' && !(song.action === 'update' && !song.has_existing_lyrics)) return false;
+  if (filter === 'update_has' && !(song.action === 'update' && song.has_existing_lyrics)) return false;
+  if (filter === 'bilingual' && !song.is_bilingual) return false;
+  return true;
+}
+
 function bfiUpdateSelectedCounter() {
-  const totalSelected = bfiParsedSongs.filter(s => s._selected).length;
+  const selected = bfiParsedSongs.filter(s => s._selected);
+  const totalSelected = selected.length;
+  const newSelected = selected.filter(s => s.action === 'create').length;
+  const updSelected = selected.filter(s => s.action === 'update').length;
   if (bfiSelectedCount) bfiSelectedCount.textContent = String(totalSelected);
   if (bfiImportBtn) {
     bfiImportBtn.disabled = totalSelected === 0;
-    bfiImportBtn.innerHTML = `📥 Ներմուծել ընտրվածները (${totalSelected})`;
+    const parts = [];
+    if (newSelected > 0) {
+      const isDraft = (bfiImportStatusSelect?.value || 'draft') === 'draft';
+      parts.push(`${newSelected} ${isDraft ? 'նոր սևագիր' : 'նոր'}`);
+    }
+    if (updSelected > 0) parts.push(`${updSelected} բառերի թարմացում`);
+    bfiImportBtn.innerHTML = totalSelected > 0
+      ? `📥 Ներմուծել (${parts.join(' + ')})`
+      : '📥 Ներմուծել ընտրվածները (0)';
   }
 }
 
@@ -3583,18 +3608,9 @@ async function handleBfiUploadFiles(rawFiles) {
 
 function renderBfiTable() {
   bfiTableBody.innerHTML = '';
-  const query = (bfiSearchInput?.value || '').trim().toLowerCase();
-  const filter = bfiFilterSelect?.value || 'all';
 
   bfiParsedSongs.forEach((song, idx) => {
-    if (query) {
-      const hay = `${song.extracted_title || ''} ${song.source_file || ''} ${song.matched_title || ''}`.toLowerCase();
-      if (!hay.includes(query)) return;
-    }
-    if (filter === 'new' && song.action !== 'create') return;
-    if (filter === 'update_empty' && !(song.action === 'update' && !song.has_existing_lyrics)) return;
-    if (filter === 'update_has' && !(song.action === 'update' && song.has_existing_lyrics)) return;
-    if (filter === 'bilingual' && !song.is_bilingual) return;
+    if (!bfiMatchesCurrentFilter(song)) return;
 
     const tr = document.createElement('tr');
     tr.style.borderBottom = '1px solid var(--line)';
@@ -3735,10 +3751,25 @@ bfiGlobalLangMode?.addEventListener('change', () => {
   renderBfiTable();
 });
 
+bfiImportStatusSelect?.addEventListener('change', bfiUpdateSelectedCounter);
 bfiSearchInput?.addEventListener('input', renderBfiTable);
-bfiFilterSelect?.addEventListener('change', renderBfiTable);
+bfiFilterSelect?.addEventListener('change', () => {
+  const filter = bfiFilterSelect.value || 'all';
+  if (filter === 'all') {
+    bfiParsedSongs.forEach(s => {
+      s._selected = !s.is_template && (s.action === 'create' || !s.has_existing_lyrics);
+    });
+  } else {
+    bfiParsedSongs.forEach(s => {
+      s._selected = !s.is_template && bfiMatchesCurrentFilter(s);
+    });
+  }
+  renderBfiTable();
+  bfiUpdateSelectedCounter();
+});
 
 bfiSelectSmartBtn?.addEventListener('click', () => {
+  if (bfiFilterSelect) bfiFilterSelect.value = 'all';
   bfiParsedSongs.forEach(s => {
     s._selected = !s.is_template && (s.action === 'create' || !s.has_existing_lyrics);
   });
@@ -3747,13 +3778,17 @@ bfiSelectSmartBtn?.addEventListener('click', () => {
 });
 
 bfiSelectAllBtn?.addEventListener('click', () => {
-  bfiParsedSongs.forEach(s => { if (!s.is_template) s._selected = true; });
+  bfiParsedSongs.forEach(s => {
+    if (!s.is_template && bfiMatchesCurrentFilter(s)) s._selected = true;
+  });
   renderBfiTable();
   bfiUpdateSelectedCounter();
 });
 
 bfiDeselectAllBtn?.addEventListener('click', () => {
-  bfiParsedSongs.forEach(s => { s._selected = false; });
+  bfiParsedSongs.forEach(s => {
+    if (bfiMatchesCurrentFilter(s)) s._selected = false;
+  });
   renderBfiTable();
   bfiUpdateSelectedCounter();
 });
