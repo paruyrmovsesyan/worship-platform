@@ -216,6 +216,9 @@ self.addEventListener("fetch", function(event) {
   }
 
   if (url.pathname === "/api.php") {
+    if (url.searchParams.has("include_drafts") || url.searchParams.get("mode") === "admin") {
+      return; // Never cache or intercept admin song API calls
+    }
     event.respondWith(handleApiRequest(event, url));
     return;
   }

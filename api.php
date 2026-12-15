@@ -11,6 +11,10 @@ require_once __DIR__ . '/version_config.php';
 session_write_close();
 
 header("Content-Type: application/json; charset=UTF-8");
+if (!empty($_GET['include_drafts']) || ($_GET['mode'] ?? '') === 'admin') {
+    header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+    header("Pragma: no-cache");
+}
 
 register_shutdown_function(function () {
     $error = error_get_last();
@@ -26,6 +30,10 @@ register_shutdown_function(function () {
     if (!headers_sent()) {
         http_response_code(500);
         header("Content-Type: application/json; charset=UTF-8");
+if (!empty($_GET['include_drafts']) || ($_GET['mode'] ?? '') === 'admin') {
+    header("Cache-Control: no-store, no-cache, must-revalidate, max-age=0");
+    header("Pragma: no-cache");
+}
     }
 
     echo json_encode([

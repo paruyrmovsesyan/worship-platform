@@ -2351,7 +2351,7 @@ function renderTable(songs = [], totalCount = songs.length) {
 }
 
 async function fetchSongs() {
-  const res = await fetch('api.php?include_drafts=1');
+  const res = await fetch(`api.php?include_drafts=1&mode=admin&_t=${Date.now()}`, { cache: 'no-store' });
   if (!res.ok) throw new Error('Չհաջողվեց բեռնել երգերը');
   const songs = await res.json();
   ALL_SONGS = Array.isArray(songs) ? songs.map(normalizeSong) : [];
@@ -2362,7 +2362,7 @@ async function fetchSongs() {
 let currentEditOriginalStatus = 'published';
 
 async function startEditSong(id) {
-  const res = await fetch('api.php?id=' + encodeURIComponent(id) + '&include_drafts=1');
+  const res = await fetch(`api.php?id=${encodeURIComponent(id)}&include_drafts=1&mode=admin&_t=${Date.now()}`, { cache: 'no-store' });
   if (!res.ok) throw new Error('Չհաջողվեց բեռնել երգը');
   const song = normalizeSong(await res.json());
   currentEditOriginalStatus = song.status || 'published';
@@ -2380,7 +2380,7 @@ async function startEditSong(id) {
 }
 
 async function publishDraftSong(id) {
-  const res = await fetch('api.php?id=' + encodeURIComponent(id) + '&include_drafts=1');
+  const res = await fetch(`api.php?id=${encodeURIComponent(id)}&include_drafts=1&mode=admin&_t=${Date.now()}`, { cache: 'no-store' });
   if (!res.ok) throw new Error('Չհաջողվեց բեռնել սևագիրը');
   const song = normalizeSong(await res.json());
 
