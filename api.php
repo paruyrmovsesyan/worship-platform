@@ -602,6 +602,18 @@ if ($method === "PUT") {
 if ($method === "DELETE") {
     wp_api_require_admin_access();
     parse_str($_SERVER['QUERY_STRING'], $params);
+    if (($params['action'] ?? '') === 'delete_all_drafts') {
+        if (!$hasStatusColumn) {
+            echo json_encode(["success" => true, "deleted" => 0]);
+            exit;
+        }
+        $ok = $conn->query("DELETE FROM songs WHERE status='draft'");
+        if (!$ok) {
+            wp_api_json_error('Չհաջողվեց մաքրել սևագրերը', 500);
+        }
+        echo json_encode(["success" => true, "deleted" => (int)$conn->affected_rows]);
+        exit;
+    }
     $id = intval($params['id'] ?? 0);
     $stmt = $conn->prepare("DELETE FROM songs WHERE id=?");
     if (!$stmt) {

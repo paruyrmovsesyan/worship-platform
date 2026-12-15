@@ -452,6 +452,7 @@ button.section-tab.nav-item.active svg { stroke:#fff; }
           <button type="button" class="admin-chip" data-song-chip="no-lyrics" onclick="window.applySongQuickChip('no-lyrics', this)">📄 Առանց բառերի</button>
           <button type="button" class="admin-chip" data-song-chip="no-key" onclick="window.applySongQuickChip('no-key', this)">🎸 Առանց տոնայնության</button>
           <button type="button" class="admin-chip" data-song-chip="no-bpm" onclick="window.applySongQuickChip('no-bpm', this)">⏱️ Առանց տեմպի (BPM)</button>
+          <button type="button" id="clearAllDraftsBtn" class="admin-chip" style="display:none; border-color:rgba(239,68,68,0.4); color:#dc2626; background:rgba(239,68,68,0.06); font-weight:700;" onclick="window.clearAllDraftSongs && window.clearAllDraftSongs()">🗑️ Մաքրել բոլոր սևագրերը</button>
         </div>
         <script>
           window.ACTIVE_SONG_QUICK_CHIP = 'all';
@@ -2211,6 +2212,39 @@ window.rerenderSongsForQuickChip = function() {
   renderTable(filtered.slice(0, visibleSongsCount), filtered.length);
 };
 
+window.clearAllDraftSongs = async function() {
+  const draftCount = ALL_SONGS.filter(song => song.status === 'draft').length;
+  if (draftCount === 0) {
+    showNotice('Ջնջելու համար սևագրեր չկան', 'info');
+    return;
+  }
+  if (!confirm(`Վստա՞հ եք, որ ուզում եք ընդմիշտ ջնջել բոլոր ${draftCount} սևագիր երգերը։\nՀրապարակված երգերը չեն վնասվի։`)) {
+    return;
+  }
+  const btn = $('clearAllDraftsBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '⏳ Մաքրվում է...';
+  }
+  try {
+    const res = await fetch('api.php?action=delete_all_drafts', { method: 'DELETE' });
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      throw new Error(json.error || 'Չհաջողվեց մաքրել սևագրերը');
+    }
+    if (window.ACTIVE_SONG_QUICK_CHIP === 'drafts') {
+      const allBtn = document.querySelector('#songsQuickChips .admin-chip[data-song-chip="all"]');
+      window.applySongQuickChip('all', allBtn);
+    }
+    await fetchSongs();
+    showNotice(`Ջնջվեց ${json.deleted ?? draftCount} սևագիր երգ ✅`, 'success');
+  } catch (err) {
+    showNotice(err.message || 'Սխալ սևագրերը մաքրելիս', 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+};
+
 function getVisibleSongs() {
   return getFilteredSongs().slice(0, visibleSongsCount);
 }
@@ -2228,6 +2262,11 @@ function renderTable(songs = [], totalCount = songs.length) {
   const draftCount = ALL_SONGS.filter(song => song.status === 'draft').length;
   const draftBadgeEl = $('statDraftsChipBadge');
   if (draftBadgeEl) draftBadgeEl.textContent = String(draftCount);
+  const clearDraftsBtn = $('clearAllDraftsBtn');
+  if (clearDraftsBtn) {
+    clearDraftsBtn.style.display = draftCount > 0 ? 'inline-flex' : 'none';
+    clearDraftsBtn.textContent = `🗑️ Մաքրել բոլոր սևագրերը (${draftCount})`;
+  }
   songsCount.innerHTML = `
     <span style="font-weight:600; color:var(--text);">${ALL_SONGS.length}</span> ${window.I18N?.TotalSongs || 'ընդհանուր'} 
     <span style="margin:0 8px; color:var(--line);">|</span> 
