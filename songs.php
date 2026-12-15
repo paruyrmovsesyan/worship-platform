@@ -802,10 +802,10 @@ button.section-tab.nav-item.active svg { stroke:#fff; }
               </select>
             </div>
             <div>
-              <label for="bfiImportStatusSelect" style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px; text-transform:uppercase;"><?= __('📌 Նոր երգերի կարգավիճակը') ?></label>
+              <label for="bfiImportStatusSelect" style="display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:4px; text-transform:uppercase;"><?= __('📌 Ներմուծման կարգավիճակը') ?></label>
               <select id="bfiImportStatusSelect" style="width:100%; padding:8px 10px; border-radius:8px; border:1px solid var(--line); font-size:12px; font-weight:700; background:var(--bg); color:var(--text);">
-                <option value="draft">📝 Նոր երգերը՝ սևագիր (Draft)</option>
-                <option value="published">🚀 Նոր երգերը՝ հրապարակել միանգամից</option>
+                <option value="draft">📝 Սևագիր (Draft — ոչինչ չի հրապարակվի)</option>
+                <option value="published">🚀 Հրապարակել միանգամից</option>
               </select>
             </div>
             <div>
@@ -1909,10 +1909,13 @@ window?.addEventListener('load', () => {
 window?.addEventListener('online', registerAdminInstall);
 
 function normalizeSong(song) {
+  const draftLyrics = typeof song.draft_lyrics === 'string' ? song.draft_lyrics : '';
   return {
     ...song,
     song_key: song.song_key ?? song.key ?? '',
-    status: song.status === 'draft' ? 'draft' : 'published'
+    status: song.status === 'draft' ? 'draft' : 'published',
+    draft_lyrics: draftLyrics,
+    has_draft_lyrics: draftLyrics.trim().length > 0
   };
 }
 
@@ -2196,7 +2199,7 @@ function getFilteredSongs() {
     if (keyFilter && !(song.song_key || '').toLowerCase().includes(keyFilter)) return false;
     if (tagFilter && !(song.tags || '').toLowerCase().includes(tagFilter)) return false;
 
-    if (quickChip === 'drafts' && song.status !== 'draft') return false;
+    if (quickChip === 'drafts' && song.status !== 'draft' && !song.has_draft_lyrics) return false;
     if (quickChip === 'no-lyrics' && hasLyrics) return false;
     if (quickChip === 'no-key' && (song.song_key || '').trim() !== '') return false;
     if (quickChip === 'no-bpm' && Number(song.bpm || 0) > 0) return false;
@@ -2213,12 +2216,12 @@ window.rerenderSongsForQuickChip = function() {
 };
 
 window.clearAllDraftSongs = async function() {
-  const draftCount = ALL_SONGS.filter(song => song.status === 'draft').length;
+  const draftCount = ALL_SONGS.filter(song => song.status === 'draft' || song.has_draft_lyrics).length;
   if (draftCount === 0) {
     showNotice('Ջնջելու համար սևագրեր չկան', 'info');
     return;
   }
-  if (!confirm(`Վստա՞հ եք, որ ուզում եք ընդմիշտ ջնջել բոլոր ${draftCount} սևագիր երգերը։\nՀրապարակված երգերը չեն վնասվի։`)) {
+  if (!confirm(`Վստա՞հ եք, որ ուզում եք մաքրել բոլոր ${draftCount} սևագրերը (նոր սևագիր երգերը կջնջվեն, իսկ հրապարակված երգերի սևագիր բառերը կմաքրվեն՝ հրապարակված երգերը չեն ջնջվի)։`)) {
     return;
   }
   const btn = $('clearAllDraftsBtn');
@@ -2259,7 +2262,7 @@ function updateLoadMoreState(totalCount, shownCount) {
 function renderTable(songs = [], totalCount = songs.length) {
   tableBody.innerHTML = '';
   const withLyrics = ALL_SONGS.filter(song => (song.lyrics || '').trim()).length;
-  const draftCount = ALL_SONGS.filter(song => song.status === 'draft').length;
+  const draftCount = ALL_SONGS.filter(song => song.status === 'draft' || song.has_draft_lyrics).length;
   const draftBadgeEl = $('statDraftsChipBadge');
   if (draftBadgeEl) draftBadgeEl.textContent = String(draftCount);
   const clearDraftsBtn = $('clearAllDraftsBtn');
@@ -2291,10 +2294,11 @@ function renderTable(songs = [], totalCount = songs.length) {
   for (const s of songs) {
     const hasLyrics = !!(s.lyrics && s.lyrics.trim());
     const isDraft = s.status === 'draft';
+    const hasDraftLyrics = !isDraft && !!s.has_draft_lyrics;
     const tr = document.createElement('tr');
     tr.className = 'clickable-row';
     tr.dataset.songId = s.id;
-    tr.dataset.songStatus = isDraft ? 'draft' : 'published';
+    tr.dataset.songStatus = isDraft ? 'draft' : (hasDraftLyrics ? 'draft_lyrics' : 'published');
     tr.innerHTML = `
       <td>
         <div class="song-title" data-open-song="${s.id}">
@@ -2321,11 +2325,16 @@ function renderTable(songs = [], totalCount = songs.length) {
             ? `<span class="mini-pill" style="white-space:nowrap; background:rgba(245,158,11,0.16); color:#d97706; border:1px solid rgba(245,158,11,0.35); font-weight:700;">📝 Սևագիր</span>`
             : `<span class="mini-pill status-pill ${hasLyrics ? 'has-lyrics' : 'no-lyrics'}" style="white-space: nowrap;">${hasLyrics ? (window.I18N?.Published || 'Բառերով') : (window.I18N?.Draft || 'Առանց բառերի')}</span>`
           }
+          ${hasDraftLyrics
+            ? `<span class="mini-pill" style="white-space:nowrap; background:rgba(245,158,11,0.16); color:#b45309; border:1px solid rgba(245,158,11,0.4); font-weight:700;">📝 Սևագիր բառեր</span>`
+            : ''
+          }
         </div>
       </td>
       <td>
         <div class="row-actions" style="display: flex; gap: 8px; align-items: center; white-space: nowrap;">
           ${isDraft ? `<button class="btn" style="background:rgba(5,205,153,0.14); color:#047857; border-color:rgba(5,205,153,0.45); font-weight:700;" type="button" data-action="publish" data-id="${s.id}">🚀 Հրապարակել</button>` : ''}
+          ${hasDraftLyrics ? `<button class="btn" style="background:rgba(5,205,153,0.14); color:#047857; border-color:rgba(5,205,153,0.45); font-weight:700;" type="button" data-action="publish" data-id="${s.id}">🚀 Հրապարակել բառերը</button>` : ''}
           <button class="btn" type="button" data-action="edit" data-id="${s.id}">${window.I18N?.Edit || 'Խմբագրել'}</button>
           <button class="btn" style="color:var(--danger); border-color:#fca5a5;" type="button" data-action="delete" data-id="${s.id}">${window.I18N?.Delete || 'Ջնջել'}</button>
         </div>
@@ -2344,20 +2353,47 @@ async function fetchSongs() {
   renderTable(getVisibleSongs(), getFilteredSongs().length);
 }
 
+let currentEditOriginalStatus = 'published';
+
 async function startEditSong(id) {
   const res = await fetch('api.php?id=' + encodeURIComponent(id) + '&include_drafts=1');
   if (!res.ok) throw new Error('Չհաջողվեց բեռնել երգը');
   const song = normalizeSong(await res.json());
-  fillForm(song);
-  setEditMode(song);
+  currentEditOriginalStatus = song.status || 'published';
+  const formSong = (song.status !== 'draft' && song.has_draft_lyrics)
+    ? { ...song, lyrics: song.draft_lyrics }
+    : song;
+  fillForm(formSong);
+  setEditMode(formSong);
   markCurrentSnapshotAsSaved();
-  showNotice(song.status === 'draft' ? 'Բացված է սևագրի խմբագրումը' : 'Խմբագրման ռեժիմը ակտիվացված է', 'info');
+  if (song.status !== 'draft' && song.has_draft_lyrics) {
+    showNotice('📝 Բացված են հրապարակված երգի սևագիր բառերը — ուղղելուց հետո սեղմիր «🚀 Հրապարակել»', 'info');
+  } else {
+    showNotice(song.status === 'draft' ? 'Բացված է սևագրի խմբագրումը' : 'Խմբագրման ռեժիմը ակտիվացված է', 'info');
+  }
 }
 
 async function publishDraftSong(id) {
   const res = await fetch('api.php?id=' + encodeURIComponent(id) + '&include_drafts=1');
   if (!res.ok) throw new Error('Չհաջողվեց բեռնել սևագիրը');
   const song = normalizeSong(await res.json());
+
+  // Published song with pending draft_lyrics -> publish only the draft lyrics onto the song
+  if (song.status !== 'draft' && song.has_draft_lyrics) {
+    const putRes = await fetch('api.php?id=' + encodeURIComponent(id), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ publish_draft_lyrics: true })
+    });
+    const result = await putRes.json().catch(() => ({}));
+    if (!putRes.ok || result.success === false) {
+      throw new Error(result.error || 'Չհաջողվեց հրապարակել սևագիր բառերը');
+    }
+    showNotice('🚀 Սևագիր բառերը հաջողությամբ հրապարակվեցին երգի մեջ', 'success');
+    await fetchSongs();
+    return;
+  }
+
   if (!(song.chords || '').trim() && !(song.lyrics || '').trim()) {
     await startEditSong(id);
     showNotice('Հրապարակելու համար ավելացրու գոնե բառերը կամ ակորդները', 'error');
@@ -2454,10 +2490,15 @@ async function saveCurrentSong(targetStatus = 'published') {
 
   let savedSongId = currentEditId;
   if (currentEditId !== null) {
+    // If saving as draft on an ALREADY PUBLISHED song -> save only draft_lyrics without unpublishing the song!
+    const isDraftLyricsOnly = (currentEditOriginalStatus === 'published' && targetStatus === 'draft');
+    const putBody = isDraftLyricsOnly
+      ? { save_draft_lyrics_only: true, draft_lyrics: song.lyrics }
+      : song;
     const res = await fetch('api.php?id=' + encodeURIComponent(currentEditId), {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(song)
+      body: JSON.stringify(putBody)
     });
     const { raw, json: result } = await parseApiResponse(res);
     if (!res.ok || result.success === false) {
@@ -3432,7 +3473,10 @@ function bfiUpdateSelectedCounter() {
       const isDraft = (bfiImportStatusSelect?.value || 'draft') === 'draft';
       parts.push(`${newSelected} ${isDraft ? 'նոր սևագիր' : 'նոր'}`);
     }
-    if (updSelected > 0) parts.push(`${updSelected} բառերի թարմացում`);
+    if (updSelected > 0) {
+      const isDraft = (bfiImportStatusSelect?.value || 'draft') === 'draft';
+      parts.push(`${updSelected} ${isDraft ? 'սևագիր բառեր' : 'բառերի թարմացում'}`);
+    }
     bfiImportBtn.innerHTML = totalSelected > 0
       ? `📥 Ներմուծել (${parts.join(' + ')})`
       : '📥 Ներմուծել ընտրվածները (0)';

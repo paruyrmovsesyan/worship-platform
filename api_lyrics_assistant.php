@@ -1060,12 +1060,36 @@ if ($action === 'batch_import_songs') {
         } catch (\Throwable $e) {}
     }
 
-    $updateSets = ["lyrics = ?"];
-    if (!empty($cols['chords'])) {
-        $updateSets[] = "chords = CASE WHEN (chords IS NULL OR chords = '') AND ? != '' THEN ? ELSE chords END";
+    $hasDraftLyricsCol = !empty($cols['draft_lyrics']);
+    if (!$hasDraftLyricsCol && $importStatus === 'draft') {
+        try {
+            $pdo->exec("ALTER TABLE songs ADD COLUMN draft_lyrics MEDIUMTEXT NULL");
+            $cols['draft_lyrics'] = true;
+            $hasDraftLyricsCol = true;
+        } catch (\Throwable $e) {}
     }
-    if (!empty($cols['updated_at'])) {
-        $updateSets[] = "updated_at = NOW()";
+
+    if ($importStatus === 'draft' && $hasDraftLyricsCol) {
+        // Save imported lyrics into draft_lyrics ONLY — never publish onto live song until reviewed!
+        $updateSets = ["draft_lyrics = ?"];
+        if (!empty($cols['updated_at'])) {
+            $updateSets[] = "updated_at = NOW()";
+        }
+        $updateUsesChords = false;
+    } else {
+        $updateSets = ["lyrics = ?"];
+        if ($hasDraftLyricsCol) {
+            $updateSets[] = "draft_lyrics = NULL";
+        }
+        if (!empty($cols['chords'])) {
+            $updateSets[] = "chords = CASE WHEN (chords IS NULL OR chords = '') AND ? != '' THEN ? ELSE chords END";
+            $updateUsesChords = true;
+        } else {
+            $updateUsesChords = false;
+        }
+        if (!empty($cols['updated_at'])) {
+            $updateSets[] = "updated_at = NOW()";
+        }
     }
     $updateSql = "UPDATE songs SET " . implode(', ', $updateSets) . " WHERE id = ?";
 
@@ -1114,7 +1138,7 @@ if ($action === 'batch_import_songs') {
 
             if ($act === 'update' && $songId > 0 && $lyrics !== '') {
                 $uParams = [$lyrics];
-                if (!empty($cols['chords'])) {
+                if ($updateUsesChords) {
                     $uParams[] = $chords;
                     $uParams[] = $chords;
                 }

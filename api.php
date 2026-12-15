@@ -117,6 +117,32 @@ function wp_api_ensure_song_status_column(mysqli $conn): bool {
     }
 }
 
+function wp_api_ensure_draft_lyrics_column(mysqli $conn): bool {
+    static $cached = null;
+    if ($cached !== null) {
+        return $cached;
+    }
+
+    $res = $conn->query("SHOW COLUMNS FROM songs LIKE 'draft_lyrics'");
+    if ($res instanceof mysqli_result && $res->num_rows > 0) {
+        $res->free();
+        $cached = true;
+        return true;
+    }
+    if ($res instanceof mysqli_result) {
+        $res->free();
+    }
+
+    try {
+        $ok = (bool)$conn->query("ALTER TABLE songs ADD COLUMN draft_lyrics MEDIUMTEXT NULL");
+        $cached = $ok;
+        return $ok;
+    } catch (Throwable $_) {
+        $cached = false;
+        return false;
+    }
+}
+
 function wp_api_is_admin_authenticated(): bool {
     static $checked = null;
     if ($checked !== null) {
@@ -179,6 +205,7 @@ function wp_api_require_admin_access(): void {
 $hasSeparateTitleColumns = wp_api_song_title_columns_present($conn);
 $hasBpmColumn = wp_api_song_bpm_column_present($conn);
 $hasStatusColumn = wp_api_ensure_song_status_column($conn);
+$hasDraftLyricsColumn = wp_api_ensure_draft_lyrics_column($conn);
 $includeDrafts = $hasStatusColumn && !empty($_GET['include_drafts']) && wp_api_is_admin_authenticated();
 $publishedFilterSql = $hasStatusColumn ? "COALESCE(status, 'published') != 'draft'" : "1=1";
 $publishedFilterAliasSql = $hasStatusColumn ? "COALESCE(s.status, 'published') != 'draft'" : "1=1";
@@ -438,6 +465,9 @@ if ($method === "GET") {
             } else {
                 $song['attachments'] = [];
             }
+            if (!$includeDrafts) {
+                unset($song['draft_lyrics']);
+            }
         }
         echo json_encode($song, JSON_UNESCAPED_UNICODE);
         exit;
@@ -447,6 +477,9 @@ if ($method === "GET") {
         $songs = [];
         if ($res instanceof mysqli_result) {
             while ($row = $res->fetch_assoc()) {
+                if (!$includeDrafts) {
+                    unset($row['draft_lyrics']);
+                }
                 $songs[] = $row;
             }
         }
@@ -536,6 +569,33 @@ if ($method === "PUT") {
     $data = json_decode(file_get_contents("php://input"), true);
 
     if ($id > 0 && is_array($data)) {
+        // 1-click publish pending draft_lyrics onto an already-published song
+        if (!empty($data['publish_draft_lyrics']) && $hasDraftLyricsColumn) {
+            $pubStmt = $conn->prepare("UPDATE songs SET lyrics = draft_lyrics, draft_lyrics = NULL WHERE id = ? AND draft_lyrics IS NOT NULL AND TRIM(draft_lyrics) != ''");
+            if (!$pubStmt) {
+                wp_api_json_error('Չհաջողվեց հրապարակել սևագիր բառերը: ' . $conn->error);
+            }
+            $pubStmt->bind_param("i", $id);
+            $pubStmt->execute();
+            $pubStmt->close();
+            echo json_encode(["success" => true, "status" => "published", "published_draft_lyrics" => true]);
+            exit;
+        }
+
+        // Save lyrics as draft_lyrics ONLY on an already-published song (leaves public lyrics untouched!)
+        if (!empty($data['save_draft_lyrics_only']) && $hasDraftLyricsColumn) {
+            $draftLyricsText = (string)($data['draft_lyrics'] ?? $data['lyrics'] ?? '');
+            $dlStmt = $conn->prepare("UPDATE songs SET draft_lyrics = ? WHERE id = ?");
+            if (!$dlStmt) {
+                wp_api_json_error('Չհաջողվեց պահպանել սևագիր բառերը: ' . $conn->error);
+            }
+            $dlStmt->bind_param("si", $draftLyricsText, $id);
+            $dlStmt->execute();
+            $dlStmt->close();
+            echo json_encode(["success" => true, "status" => "published", "saved_draft_lyrics" => true]);
+            exit;
+        }
+
         $title = trim((string)($data['title'] ?? ''));
         $titleHy = trim((string)($data['title_hy'] ?? ''));
         $titleLat = trim((string)($data['title_lat'] ?? ''));
@@ -590,6 +650,14 @@ if ($method === "PUT") {
                 $stStmt->close();
             }
         }
+        if ($hasDraftLyricsColumn && $songStatus === 'published') {
+            $clrStmt = $conn->prepare("UPDATE songs SET draft_lyrics = NULL WHERE id = ?");
+            if ($clrStmt) {
+                $clrStmt->bind_param("i", $id);
+                $clrStmt->execute();
+                $clrStmt->close();
+            }
+        }
         echo json_encode(["success" => true, "status" => $songStatus ?? 'published']);
     } else {
         echo json_encode(["success" => false, "error" => "Missing ID or data"]);
@@ -603,15 +671,22 @@ if ($method === "DELETE") {
     wp_api_require_admin_access();
     parse_str($_SERVER['QUERY_STRING'], $params);
     if (($params['action'] ?? '') === 'delete_all_drafts') {
-        if (!$hasStatusColumn) {
-            echo json_encode(["success" => true, "deleted" => 0]);
-            exit;
+        $deletedCount = 0;
+        $clearedDraftLyrics = 0;
+        if ($hasStatusColumn) {
+            $ok = $conn->query("DELETE FROM songs WHERE status='draft'");
+            if (!$ok) {
+                wp_api_json_error('Չհաջողվեց մաքրել սևագրերը', 500);
+            }
+            $deletedCount = (int)$conn->affected_rows;
         }
-        $ok = $conn->query("DELETE FROM songs WHERE status='draft'");
-        if (!$ok) {
-            wp_api_json_error('Չհաջողվեց մաքրել սևագրերը', 500);
+        if ($hasDraftLyricsColumn) {
+            $ok2 = $conn->query("UPDATE songs SET draft_lyrics = NULL WHERE draft_lyrics IS NOT NULL");
+            if ($ok2) {
+                $clearedDraftLyrics = (int)$conn->affected_rows;
+            }
         }
-        echo json_encode(["success" => true, "deleted" => (int)$conn->affected_rows]);
+        echo json_encode(["success" => true, "deleted" => $deletedCount, "cleared_draft_lyrics" => $clearedDraftLyrics]);
         exit;
     }
     $id = intval($params['id'] ?? 0);
