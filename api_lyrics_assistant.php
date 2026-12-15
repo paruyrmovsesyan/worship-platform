@@ -1055,53 +1055,97 @@ if ($action === 'batch_import_songs') {
     if (!$hasStatusCol && $importStatus === 'draft') {
         try {
             $pdo->exec("ALTER TABLE songs ADD COLUMN status VARCHAR(20) NOT NULL DEFAULT 'published'");
+            $cols['status'] = true;
             $hasStatusCol = true;
         } catch (\Throwable $e) {}
     }
-    $hasTitleLat = !empty($cols['title_lat']);
-    $hasTitleEn = !empty($cols['title_en']);
-    $hasTitleRu = !empty($cols['title_ru']);
 
-    $updateStmt = $pdo->prepare("UPDATE songs SET lyrics = ?, chords = CASE WHEN (chords IS NULL OR chords = '') AND ? != '' THEN ? ELSE chords END, updated_at = NOW() WHERE id = ?");
-
-    if ($hasTitleLat && $hasTitleEn && $hasTitleRu && $hasStatusCol) {
-        $insertStmt = $pdo->prepare("INSERT INTO songs (title, title_hy, title_lat, title_en, title_ru, artist, lyrics, chords, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())");
-        $insertMode = 'full_status';
-    } elseif ($hasTitleLat && $hasTitleEn && $hasTitleRu) {
-        $insertStmt = $pdo->prepare("INSERT INTO songs (title, title_hy, title_lat, title_en, title_ru, artist, lyrics, chords, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), NOW())");
-        $insertMode = 'full';
-    } else {
-        $insertStmt = $pdo->prepare("INSERT INTO songs (title, title_hy, artist, lyrics, chords, created_at, updated_at) VALUES (?, ?, ?, ?, ?, NOW(), NOW())");
-        $insertMode = 'basic';
+    $updateSets = ["lyrics = ?"];
+    if (!empty($cols['chords'])) {
+        $updateSets[] = "chords = CASE WHEN (chords IS NULL OR chords = '') AND ? != '' THEN ? ELSE chords END";
     }
+    if (!empty($cols['updated_at'])) {
+        $updateSets[] = "updated_at = NOW()";
+    }
+    $updateSql = "UPDATE songs SET " . implode(', ', $updateSets) . " WHERE id = ?";
 
-    foreach ($items as $item) {
-        $act = $item['action'] ?? 'create';
-        $songId = (int)($item['matched_id'] ?? 0);
-        $title = trim((string)($item['extracted_title'] ?? ''));
-        $titleLat = trim((string)($item['title_lat'] ?? ''));
-        if ($titleLat === '' && $title !== '' && wp_lyrics_detect_line_lang($title) === 'hy') {
-            $titleLat = wp_lyrics_translit_hy_to_lat($title);
-        }
-        $titleEn = trim((string)($item['title_en'] ?? ''));
-        $titleRu = trim((string)($item['title_ru'] ?? ''));
-        $artist = trim((string)($item['extracted_artist'] ?? ''));
-        $lyrics = trim((string)($item['extracted_lyrics'] ?? ''));
-        $chords = trim((string)($item['extracted_chords'] ?? ''));
+    $insertCols = ['title'];
+    if (!empty($cols['title_hy'])) $insertCols[] = 'title_hy';
+    if (!empty($cols['title_lat'])) $insertCols[] = 'title_lat';
+    if (!empty($cols['title_en'])) $insertCols[] = 'title_en';
+    if (!empty($cols['title_ru'])) $insertCols[] = 'title_ru';
+    if (!empty($cols['artist'])) $insertCols[] = 'artist';
+    if (!empty($cols['song_key'])) $insertCols[] = 'song_key';
+    if (!empty($cols['bpm'])) $insertCols[] = 'bpm';
+    if (!empty($cols['tags'])) $insertCols[] = 'tags';
+    if (!empty($cols['lyrics'])) $insertCols[] = 'lyrics';
+    if (!empty($cols['chords'])) $insertCols[] = 'chords';
+    if ($hasStatusCol) $insertCols[] = 'status';
 
-        if ($act === 'update' && $songId > 0 && $lyrics !== '') {
-            $updateStmt->execute([$lyrics, $chords, $chords, $songId]);
-            $updatedCount++;
-        } elseif ($act === 'create' && $title !== '') {
-            if ($insertMode === 'full_status') {
-                $insertStmt->execute([$title, $title, $titleLat, $titleEn, $titleRu, $artist, $lyrics, $chords, $importStatus]);
-            } elseif ($insertMode === 'full') {
-                $insertStmt->execute([$title, $title, $titleLat, $titleEn, $titleRu, $artist, $lyrics, $chords]);
-            } else {
-                $insertStmt->execute([$title, $title, $artist, $lyrics, $chords]);
+    $placeholders = array_fill(0, count($insertCols), '?');
+    $sqlCols = $insertCols;
+    if (!empty($cols['created_at'])) {
+        $sqlCols[] = 'created_at';
+        $placeholders[] = 'NOW()';
+    }
+    if (!empty($cols['updated_at'])) {
+        $sqlCols[] = 'updated_at';
+        $placeholders[] = 'NOW()';
+    }
+    $insertSql = "INSERT INTO songs (" . implode(', ', $sqlCols) . ") VALUES (" . implode(', ', $placeholders) . ")";
+
+    try {
+        $updateStmt = $pdo->prepare($updateSql);
+        $insertStmt = $pdo->prepare($insertSql);
+
+        foreach ($items as $item) {
+            $act = $item['action'] ?? 'create';
+            $songId = (int)($item['matched_id'] ?? 0);
+            $title = trim((string)($item['extracted_title'] ?? ''));
+            $titleLat = trim((string)($item['title_lat'] ?? ''));
+            if ($titleLat === '' && $title !== '' && wp_lyrics_detect_line_lang($title) === 'hy') {
+                $titleLat = wp_lyrics_translit_hy_to_lat($title);
             }
-            $createdCount++;
+            $titleEn = trim((string)($item['title_en'] ?? ''));
+            $titleRu = trim((string)($item['title_ru'] ?? ''));
+            $artist = trim((string)($item['extracted_artist'] ?? ''));
+            $lyrics = trim((string)($item['extracted_lyrics'] ?? ''));
+            $chords = trim((string)($item['extracted_chords'] ?? ''));
+
+            if ($act === 'update' && $songId > 0 && $lyrics !== '') {
+                $uParams = [$lyrics];
+                if (!empty($cols['chords'])) {
+                    $uParams[] = $chords;
+                    $uParams[] = $chords;
+                }
+                $uParams[] = $songId;
+                $updateStmt->execute($uParams);
+                $updatedCount++;
+            } elseif ($act === 'create' && $title !== '') {
+                $valMap = [
+                    'title' => $title,
+                    'title_hy' => $title,
+                    'title_lat' => $titleLat,
+                    'title_en' => $titleEn,
+                    'title_ru' => $titleRu,
+                    'artist' => $artist,
+                    'song_key' => '',
+                    'bpm' => 0,
+                    'tags' => '',
+                    'lyrics' => $lyrics,
+                    'chords' => $chords,
+                    'status' => $importStatus,
+                ];
+                $iParams = [];
+                foreach ($insertCols as $cName) {
+                    $iParams[] = $valMap[$cName] ?? '';
+                }
+                $insertStmt->execute($iParams);
+                $createdCount++;
+            }
         }
+    } catch (\Throwable $e) {
+        wp_lyrics_out(['ok' => false, 'error' => 'DB սխալ՝ ' . $e->getMessage()], 500);
     }
 
     wp_lyrics_out([
