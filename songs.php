@@ -454,33 +454,14 @@ button.section-tab.nav-item.active svg { stroke:#fff; }
           <button type="button" class="admin-chip" data-song-chip="no-bpm" onclick="window.applySongQuickChip('no-bpm', this)">⏱️ Առանց տեմպի (BPM)</button>
         </div>
         <script>
+          window.ACTIVE_SONG_QUICK_CHIP = 'all';
           window.applySongQuickChip = function(mode, btn) {
+            window.ACTIVE_SONG_QUICK_CHIP = mode || 'all';
             document.querySelectorAll('#songsQuickChips .admin-chip').forEach(function(b) { b.classList.remove('active'); });
             if (btn) btn.classList.add('active');
-            var rows = document.querySelectorAll('#songsTable tr');
-            var visible = 0;
-            rows.forEach(function(tr) {
-              var tds = tr.querySelectorAll('td');
-              if (tds.length < 5) return;
-              var keyTxt = (tds[2].textContent || '').trim();
-              var bpmTxt = (tds[3].textContent || '').trim();
-              var statusTxt = (tds[4].textContent || '').trim().toLowerCase();
-              var isDraftRow = tr.dataset.songStatus === 'draft';
-              var show = true;
-              if (mode === 'drafts') {
-                show = isDraftRow;
-              } else if (mode === 'no-lyrics') {
-                show = statusTxt.indexOf('no lyrics') !== -1 || statusTxt.indexOf('առանց') !== -1 || statusTxt.indexOf('без') !== -1 || statusTxt === '—' || statusTxt === '';
-              } else if (mode === 'no-key') {
-                show = !keyTxt || keyTxt === '—' || keyTxt === '-';
-              } else if (mode === 'no-bpm') {
-                show = !bpmTxt || bpmTxt === '—' || bpmTxt === '-' || bpmTxt === '0' || bpmTxt === '0 BPM';
-              }
-              tr.style.display = show ? '' : 'none';
-              if (show) visible++;
-            });
-            var visEl = document.getElementById('statVisibleSongs');
-            if (visEl && mode !== 'all') visEl.textContent = String(visible);
+            if (typeof window.rerenderSongsForQuickChip === 'function') {
+              window.rerenderSongsForQuickChip();
+            }
           };
         </script>
         
@@ -2203,6 +2184,7 @@ function getFilteredSongs() {
   const lyricsMode = lyricsFilterI.value;
   const keyFilter = keyFilterI.value.trim().toLowerCase();
   const tagFilter = tagFilterI.value.trim().toLowerCase();
+  const quickChip = window.ACTIVE_SONG_QUICK_CHIP || 'all';
 
   const filtered = ALL_SONGS.filter(song => {
     const haystack = [song.id, song.title, song.title_hy, song.title_lat, song.title_ru, song.title_en, song.artist, song.tags, song.lyrics, song.chords, song.song_key, song.bpm].filter(Boolean).join(' ').toLowerCase();
@@ -2212,11 +2194,22 @@ function getFilteredSongs() {
     if (lyricsMode === 'without' && hasLyrics) return false;
     if (keyFilter && !(song.song_key || '').toLowerCase().includes(keyFilter)) return false;
     if (tagFilter && !(song.tags || '').toLowerCase().includes(tagFilter)) return false;
+
+    if (quickChip === 'drafts' && song.status !== 'draft') return false;
+    if (quickChip === 'no-lyrics' && hasLyrics) return false;
+    if (quickChip === 'no-key' && (song.song_key || '').trim() !== '') return false;
+    if (quickChip === 'no-bpm' && Number(song.bpm || 0) > 0) return false;
     return true;
   });
 
   return applySort(filtered);
 }
+
+window.rerenderSongsForQuickChip = function() {
+  visibleSongsCount = SONGS_PAGE_SIZE;
+  const filtered = getFilteredSongs();
+  renderTable(filtered.slice(0, visibleSongsCount), filtered.length);
+};
 
 function getVisibleSongs() {
   return getFilteredSongs().slice(0, visibleSongsCount);
