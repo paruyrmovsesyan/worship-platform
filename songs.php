@@ -785,9 +785,9 @@ button.section-tab.nav-item.active svg { stroke:#fff; }
       </div>
 
       <div class="editor-body" style="gap:16px;">
+        <input type="file" id="bfiFileInput" accept=".pptx,.docx,.txt,.chordpro,.cho,.crd,.json,.zip" multiple style="display:none;">
+        <input type="file" id="bfiFolderInput" webkitdirectory directory multiple style="display:none;">
         <div id="bfiDropzone" style="border:2px dashed var(--line); border-radius:14px; padding:24px 20px; text-align:center; cursor:pointer; background:rgba(67,24,255,0.02); transition:all .2s;">
-          <input type="file" id="bfiFileInput" accept=".pptx,.docx,.txt,.chordpro,.cho,.crd,.json,.zip" multiple style="display:none;">
-          <input type="file" id="bfiFolderInput" webkitdirectory directory multiple style="display:none;">
           <div style="font-size:34px; margin-bottom:8px;">📂</div>
           <h4 style="margin:0 0 6px; font-size:15px; font-weight:700; color:var(--text);"><?= __('Քաշեք և գցեք ֆայլերը այստեղ կամ ընտրեք ստորև') ?></h4>
           <p style="margin:0 0 14px; font-size:12px; color:var(--muted);"><?= __('Աջակցվում է ProPresenter .txt (երկլեզու), .zip, .pptx, .docx, .chordpro — միանգամից հարյուրավոր ֆայլեր') ?></p>
@@ -3377,18 +3377,76 @@ batchFileImportPane?.addEventListener('click', (e) => {
   }
 });
 
-bfiPickFolderBtn?.addEventListener('click', (e) => {
+async function bfiCollectFilesFromDirHandle(dirHandle, out = []) {
+  for await (const entry of dirHandle.values()) {
+    if (entry.kind === 'file') {
+      try {
+        const f = await entry.getFile();
+        out.push(f);
+      } catch (_) {}
+    } else if (entry.kind === 'directory' && !entry.name.startsWith('.')) {
+      await bfiCollectFilesFromDirHandle(entry, out);
+    }
+  }
+  return out;
+}
+
+async function bfiReadDroppedEntry(entry, out = []) {
+  if (!entry) return out;
+  if (entry.isFile) {
+    await new Promise((resolve) => {
+      entry.file((f) => { out.push(f); resolve(); }, () => resolve());
+    });
+  } else if (entry.isDirectory) {
+    const reader = entry.createReader();
+    await new Promise((resolve) => {
+      const readBatch = () => {
+        reader.readEntries(async (entries) => {
+          if (!entries || !entries.length) { resolve(); return; }
+          for (const child of entries) {
+            await bfiReadDroppedEntry(child, out);
+          }
+          readBatch();
+        }, () => resolve());
+      };
+      readBatch();
+    });
+  }
+  return out;
+}
+
+bfiPickFolderBtn?.addEventListener('click', async (e) => {
+  e.preventDefault();
   e.stopPropagation();
+  if (typeof window.showDirectoryPicker === 'function') {
+    try {
+      const dirHandle = await window.showDirectoryPicker({ mode: 'read' });
+      bfiParsingSpinner.hidden = false;
+      if (bfiParsingText) bfiParsingText.textContent = '⏳ Կարդացվում են թղթապանակի ֆայլերը...';
+      const files = await bfiCollectFilesFromDirHandle(dirHandle, []);
+      if (files.length) {
+        await handleBfiUploadFiles(files);
+      } else {
+        bfiParsingSpinner.hidden = true;
+        showNotice('Թղթապանակում ֆայլեր չգտնվեցին', 'error');
+      }
+      return;
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      // Fallback to webkitdirectory input if showDirectoryPicker fails
+    }
+  }
   bfiFolderInput?.click();
 });
 
 bfiPickFilesBtn?.addEventListener('click', (e) => {
+  e.preventDefault();
   e.stopPropagation();
   bfiFileInput?.click();
 });
 
 bfiDropzone?.addEventListener('click', (e) => {
-  if (e.target.closest('button')) return;
+  if (e.target.closest('button') || e.target.tagName === 'INPUT') return;
   bfiFileInput?.click();
 });
 
@@ -3403,10 +3461,23 @@ bfiDropzone?.addEventListener('dragleave', () => {
   bfiDropzone.style.background = 'rgba(67,24,255,0.02)';
 });
 
-bfiDropzone?.addEventListener('drop', (e) => {
+bfiDropzone?.addEventListener('drop', async (e) => {
   e.preventDefault();
   bfiDropzone.style.borderColor = 'var(--line)';
   bfiDropzone.style.background = 'rgba(67,24,255,0.02)';
+  const items = Array.from(e.dataTransfer?.items || []);
+  const hasEntries = items.some(it => typeof it.webkitGetAsEntry === 'function');
+  if (hasEntries) {
+    const collected = [];
+    for (const it of items) {
+      const entry = it.webkitGetAsEntry?.();
+      if (entry) await bfiReadDroppedEntry(entry, collected);
+    }
+    if (collected.length) {
+      handleBfiUploadFiles(collected);
+      return;
+    }
+  }
   const files = Array.from(e.dataTransfer?.files || []);
   if (files.length) handleBfiUploadFiles(files);
 });
