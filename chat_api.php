@@ -471,12 +471,26 @@ if ($action === 'import_shared_setlist' && $method === 'POST') {
         $orig = $st->fetch(PDO::FETCH_ASSOC);
         if (!$orig) out(["error" => "Setlist not found"], 404);
 
-        $newName = $orig['name'] . ' (' . __('Պատճեն') . ')';
+        $newName = trim((string)($orig['name'] ?? 'Setlist')) . ' (Պատճեն)';
 
         $pdo->beginTransaction();
 
-        $stInsert = $pdo->prepare("INSERT INTO setlists (user_id, team_id, name, service_date, service_type, description) VALUES (?, NULL, ?, ?, ?, ?)");
-        $stInsert->execute([$uid, $newName, $orig['service_date'], $orig['service_type'], $orig['description']]);
+        // Build INSERT dynamically from actual columns present in $orig
+        $copySetlistCols = ['user_id', 'name'];
+        $copySetlistVals = [$uid, $newName];
+        if (array_key_exists('team_id', $orig)) {
+            $copySetlistCols[] = 'team_id';
+            $copySetlistVals[] = null;
+        }
+        foreach (['service_date', 'service_type', 'description'] as $optCol) {
+            if (array_key_exists($optCol, $orig)) {
+                $copySetlistCols[] = $optCol;
+                $copySetlistVals[] = $orig[$optCol];
+            }
+        }
+        $placeholders = implode(', ', array_fill(0, count($copySetlistCols), '?'));
+        $stInsert = $pdo->prepare("INSERT INTO setlists (" . implode(', ', $copySetlistCols) . ") VALUES ({$placeholders})");
+        $stInsert->execute($copySetlistVals);
         $newId = (int)$pdo->lastInsertId();
 
         $stItems = $pdo->prepare("SELECT * FROM setlist_items WHERE setlist_id = ? ORDER BY position ASC, id ASC");
@@ -484,19 +498,22 @@ if ($action === 'import_shared_setlist' && $method === 'POST') {
         $items = $stItems->fetchAll(PDO::FETCH_ASSOC);
 
         if ($items) {
-            $stInsertItem = $pdo->prepare("INSERT INTO setlist_items (setlist_id, item_type, song_id, target_key, capo, is_required, title, position, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            $candidateItemCols = ['item_type', 'song_id', 'target_key', 'capo', 'is_required', 'title', 'position', 'notes'];
+            $itemCols = ['setlist_id'];
+            foreach ($candidateItemCols as $c) {
+                if (array_key_exists($c, $items[0])) {
+                    $itemCols[] = $c;
+                }
+            }
+            $itemPlaceholders = implode(', ', array_fill(0, count($itemCols), '?'));
+            $stInsertItem = $pdo->prepare("INSERT INTO setlist_items (" . implode(', ', $itemCols) . ") VALUES ({$itemPlaceholders})");
             foreach ($items as $it) {
-                $stInsertItem->execute([
-                    $newId,
-                    $it['item_type'],
-                    $it['song_id'],
-                    $it['target_key'],
-                    $it['capo'],
-                    $it['is_required'],
-                    $it['title'],
-                    $it['position'],
-                    $it['notes']
-                ]);
+                $rowVals = [$newId];
+                foreach ($itemCols as $c) {
+                    if ($c === 'setlist_id') continue;
+                    $rowVals[] = $it[$c];
+                }
+                $stInsertItem->execute($rowVals);
             }
         }
 

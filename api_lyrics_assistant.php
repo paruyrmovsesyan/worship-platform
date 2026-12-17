@@ -1212,9 +1212,20 @@ if ($action === 'move_lyrics_to_draft') {
 
     $pdo = wp_runtime_open_pdo();
     try {
-        $colChk = $pdo->query("SHOW COLUMNS FROM songs LIKE 'draft_lyrics'");
-        if (!$colChk || !$colChk->fetch()) {
-            $pdo->exec("ALTER TABLE songs ADD COLUMN draft_lyrics MEDIUMTEXT NULL");
+        $cols = [];
+        $colStmt = $pdo->query("SHOW COLUMNS FROM songs");
+        if ($colStmt) {
+            foreach ($colStmt->fetchAll(PDO::FETCH_ASSOC) as $c) {
+                $cols[strtolower((string)($c['Field'] ?? ''))] = true;
+            }
+            $colStmt->closeCursor();
+        }
+        if (empty($cols['draft_lyrics'])) {
+            try {
+                $pdo->exec("ALTER TABLE songs ADD COLUMN draft_lyrics MEDIUMTEXT NULL");
+            } catch (\Throwable $alterErr) {
+                // Ignore if column already exists concurrently
+            }
         }
         $stmt = $pdo->prepare("UPDATE songs SET draft_lyrics = lyrics, lyrics = '' WHERE id = ? AND TRIM(COALESCE(lyrics, '')) != ''");
         $moved = 0;
